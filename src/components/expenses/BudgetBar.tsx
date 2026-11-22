@@ -7,7 +7,7 @@ const FILL_COLOR = {
   over: "var(--viz-critical)",
 } as const;
 
-/** One category's spending against its own monthly budget, with the same blue / amber / red states as the main meter. */
+/** One category's spending against its own monthly budget, with the same main / amber / red states as the main meter. */
 export function BudgetBar({ row }: { row: CategoryBudgetRow }) {
   const { category, budgetSatang, spentSatang } = row;
   const state = budgetState(spentSatang, budgetSatang);

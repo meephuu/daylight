@@ -109,7 +109,7 @@ export function DayPane({
   for (let hour = startHour; hour <= endHour; hour += 2) ticks.push(hour);
   const hovered = hover !== null ? sessions.find((session) => session.id === hover) : undefined;
   const colorOf = (session: FocusSession) =>
-    (session.projectId !== null ? projectColors.get(session.projectId) : undefined) ?? "var(--series-1)";
+    (session.projectId !== null ? projectColors.get(session.projectId) : undefined) ?? "var(--viz-bar)";
 
   return (
     <SidePane
@@ -153,7 +153,7 @@ export function DayPane({
         aria-valuenow={Math.round(focused / 60)}
       >
         <div
-          className="h-full rounded-full bg-[var(--series-1)] transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
+          className="h-full rounded-full bg-[var(--viz-bar)] transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
           style={{ width: `${goalShare * 100}%` }}
         />
       </div>
@@ -617,7 +617,7 @@ export function WeekPane({
                 <div
                   className={cn(
                     "w-full rounded-t-[4px] transition-[height,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
-                    seconds > 0 ? "bg-[var(--series-1)]" : "bg-foreground/12",
+                    seconds > 0 ? "bg-[var(--viz-bar)]" : "bg-foreground/12",
                     hover !== null && hover !== index && "opacity-55",
                   )}
                   style={{ height: seconds > 0 ? `max(${(seconds / max) * 100}%, 3px)` : future ? "0px" : "2px" }}

@@ -72,7 +72,7 @@ function DayBars({
               <div
                 className={cn(
                   "w-full rounded-t-[4px] transition-[height,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
-                  ms > 0 ? "bg-[var(--series-1)]" : "bg-foreground/12",
+                  ms > 0 ? "bg-[var(--viz-bar)]" : "bg-foreground/12",
                   hover !== null && hover !== index && "opacity-55",
                 )}
                 style={{
@@ -162,7 +162,7 @@ function TopArtists({ artists }: { artists: TopArtist[] | undefined }) {
                   </div>
                   <div className="mt-1 ml-5 h-1 rounded-full bg-foreground/10">
                     <div
-                      className="h-full rounded-full bg-[var(--series-1)]"
+                      className="h-full rounded-full bg-[var(--viz-bar)]"
                       style={{ width: `${(artist.ms / first.ms) * 100}%` }}
                     />
                   </div>

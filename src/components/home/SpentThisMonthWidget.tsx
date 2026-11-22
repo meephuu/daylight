@@ -44,7 +44,7 @@ export function SpentThisMonthWidget() {
                 style={{
                   height: day.totalSatang > 0 ? Math.max(3, (day.totalSatang / peak) * BAR_AREA) : 2,
                   backgroundColor:
-                    day.totalSatang > 0 ? "var(--series-1)" : "color-mix(in srgb, var(--foreground) 12%, transparent)",
+                    day.totalSatang > 0 ? "var(--viz-bar)" : "color-mix(in srgb, var(--foreground) 12%, transparent)",
                 }}
               />
             ))}

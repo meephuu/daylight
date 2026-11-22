@@ -30,7 +30,7 @@ const ROW_HEIGHT = 36;
 /**
  * Part-to-whole across named items: horizontal bars, largest first, one hue (a single series
  * needs no legend). Values sit at the bar tip; the tooltip adds the exact amount and share.
- * Reference-palette blue via --viz-bar; thin 20px bars with a 4px rounded data end.
+ * Main colour via --viz-bar; thin 20px bars with a 4px rounded data end.
  */
 export function HorizontalBarChart({
   data,

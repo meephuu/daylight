@@ -289,7 +289,7 @@ export default function TrainingPage() {
                       aria-label={`Week of ${weekLabel(entry.weekStart)}: ${entry.done} of ${entry.planned}`}
                     >
                       <div
-                        className={cn("h-full rounded-full transition-[width] duration-500", current ? "bg-sky-accent" : "bg-[var(--series-1)]")}
+                        className={cn("h-full rounded-full transition-[width] duration-500", current ? "bg-sky-accent" : "bg-[var(--viz-bar)]")}
                         style={{ width: `${fraction * 100}%` }}
                       />
                     </div>

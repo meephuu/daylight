@@ -78,7 +78,7 @@ export function FocusPanel({ range, previous, projectsById }: FocusPanelProps) {
             <ul className="flex flex-col gap-2.5">
               {byProject.map(([projectId, time]) => {
                 const project = projectId === NO_PROJECT ? undefined : projectsById.get(projectId);
-                const color = project?.color ?? "var(--series-1)";
+                const color = project?.color ?? "var(--viz-bar)";
                 return (
                   <li key={projectId} className="min-w-0">
                     <div className="flex items-baseline gap-2 text-sm">

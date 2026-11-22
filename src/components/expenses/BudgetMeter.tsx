@@ -13,7 +13,7 @@ const FILL_COLOR = {
   over: "var(--viz-critical)",
 } as const;
 
-/** Fill shifts blue → amber → red; the track is a pale wash of the same blue. State also gets an icon + label. */
+/** Fill shifts the main colour → amber → red; the track is a pale wash of the main colour. State also gets an icon + label. */
 export function BudgetMeter({ spentSatang, budgetSatang }: BudgetMeterProps) {
   const state = budgetState(spentSatang, budgetSatang);
   const percent = Math.min(100, Math.round((spentSatang / budgetSatang) * 100));

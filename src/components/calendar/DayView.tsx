@@ -170,7 +170,7 @@ export function DayView({ day, entriesByDate, onPickDay, onAdd, onEdit }: DayVie
                   const start = minutesOfDateTime(session.startedAt);
                   const end = Math.max(start + 1, minutesOfDateTime(session.endedAt));
                   const height = Math.max(20, ((end - start) / 60) * HOUR_PX - 3);
-                  const color = (session.projectId !== null ? projectColors.get(session.projectId) : undefined) ?? "var(--series-1)";
+                  const color = (session.projectId !== null ? projectColors.get(session.projectId) : undefined) ?? "var(--viz-bar)";
                   const label = `Focus · ${session.taskTitle ?? "no task"} · ${session.startedAt.slice(11, 16)}–${session.endedAt.slice(11, 16)}${session.completed ? "" : " · stopped early"}`;
                   return (
                     <span
