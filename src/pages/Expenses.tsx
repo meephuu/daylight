@@ -9,10 +9,9 @@ import { DailySpendingChart } from "@/components/expenses/DailySpendingChart";
 import { ExpenseFilterBar } from "@/components/expenses/ExpenseFilterBar";
 import { ExpenseFormDialog, type ExpensePrefill } from "@/components/expenses/ExpenseFormDialog";
 import { PaymentMethodManagerDialog } from "@/components/expenses/PaymentMethodManagerDialog";
-import { PendingExpensesCard } from "@/components/expenses/PendingExpensesCard";
 import { RecurringDialog } from "@/components/expenses/RecurringDialog";
+import { RecurringPane } from "@/components/expenses/RecurringPane";
 import { TransactionList } from "@/components/expenses/TransactionList";
-import { UpcomingRecurringCard } from "@/components/expenses/UpcomingRecurringCard";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -215,16 +214,16 @@ export default function ExpensesPage() {
 
       <BudgetCard monthKey={monthKey} today={today} spentSatang={spent} budgetSatang={settings.budgetSatang} confirmed={confirmed} />
 
-      <div className="grid gap-3 xl:grid-cols-2 [&:empty]:hidden">
-        <PendingExpensesCard
-          pending={pending}
-          categoriesById={categoriesById}
-          onConfirm={confirmPending}
-          onEdit={(expense) => openForm(expense)}
-          onSkip={removeWithUndo}
-        />
-        <UpcomingRecurringCard rules={rules} monthKey={monthKey} today={today} categoriesById={categoriesById} />
-      </div>
+      <RecurringPane
+        pending={pending}
+        rules={rules}
+        monthKey={monthKey}
+        today={today}
+        categoriesById={categoriesById}
+        onConfirm={confirmPending}
+        onEdit={(expense) => openForm(expense)}
+        onSkip={removeWithUndo}
+      />
 
       {/* Side by side, both cards stretch to the taller one; the daily chart grows to fill its card. */}
       <div className="grid gap-3 xl:grid-cols-12">

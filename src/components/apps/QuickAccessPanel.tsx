@@ -3,6 +3,7 @@ import { Menu } from "@base-ui/react/menu";
 import { ExternalLink, LayoutGrid, Pencil, Plus, Search, SearchX, Trash2, X } from "lucide-react";
 import { AppTile } from "@/components/apps/AppTile";
 import { ShortcutFormDialog } from "@/components/apps/ShortcutFormDialog";
+import { Segmented } from "@/components/Segmented";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -12,8 +13,9 @@ import {
   useRestoreShortcut,
   useSeedShortcuts,
 } from "@/hooks/useAppShortcuts";
+import { useShortcutScreenTime } from "@/hooks/useScreenTime";
 import type { AppShortcut } from "@/lib/db/appShortcuts";
-import { filterShortcuts, sortShortcuts } from "@/lib/launcher";
+import { filterShortcuts, sortShortcuts, sortShortcutsByUse } from "@/lib/launcher";
 import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -31,9 +33,20 @@ type MenuState = { shortcut: AppShortcut; anchor: Element | ReturnType<typeof po
 /** The form: closed, adding (optionally with a name to start from), or editing a shortcut. */
 type FormState = { open: false } | { open: true; shortcut: AppShortcut | null; name?: string };
 
+/** A-Z, or by Screen Time over the last 7 days (owner's choice, a switch on the search bar; kept per PC). */
+type Order = "az" | "used";
+const ORDER_KEY = "quickAccessOrder";
+function readOrder(): Order {
+  try {
+    return localStorage.getItem(ORDER_KEY) === "used" ? "used" : "az";
+  } catch {
+    return "az";
+  }
+}
+
 /**
  * Quick Access: the apps and websites the owner opens often, as a Launchpad-like grid of icons with a
- * search that filters as you type, A-Z order, and add / edit / delete. Keyboard: Ctrl+F or /
+ * search that filters as you type, A-Z or Most used order (Screen Time), and add / edit / delete. Keyboard: Ctrl+F or /
  * goes to the search, arrows move between icons, Enter opens, Delete removes (with Undo), F2 edits,
  * Shift+F10 or the menu key opens an icon's menu.
  */
@@ -56,8 +69,22 @@ export function QuickAccessPanel() {
   const tileRefs = useRef(new Map<number, HTMLButtonElement>());
   const menuReturn = useRef<HTMLElement | null>(null);
 
+  const [order, setOrderState] = useState<Order>(readOrder);
+  function setOrder(next: Order) {
+    setOrderState(next);
+    try {
+      localStorage.setItem(ORDER_KEY, next);
+    } catch {
+      // Only a preference.
+    }
+  }
+
   const all = useMemo(() => shortcutsQuery.data ?? [], [shortcutsQuery.data]);
-  const shown = useMemo(() => filterShortcuts(sortShortcuts(all), query), [all, query]);
+  const used = useShortcutScreenTime(all, order === "used");
+  const shown = useMemo(
+    () => filterShortcuts(order === "used" ? sortShortcutsByUse(all, used) : sortShortcuts(all), query),
+    [all, query, order, used],
+  );
   const activeIndex = Math.min(active, Math.max(shown.length - 1, 0));
 
   // Ctrl+F or / jumps to the search box (unless a field or a dialog has the keyboard).
@@ -239,6 +266,18 @@ export function QuickAccessPanel() {
             Ctrl F
           </kbd>
         )}
+        <Segmented<Order>
+          aria-label="Order"
+          size="sm"
+          track={false}
+          value={order}
+          onChange={setOrder}
+          className="shrink-0"
+          options={[
+            { value: "az", label: "A–Z" },
+            { value: "used", label: "Most used" },
+          ]}
+        />
         <Button type="submit" variant="outline" className="h-9 px-5">
           Search
         </Button>

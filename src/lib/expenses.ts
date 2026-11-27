@@ -148,6 +148,46 @@ export function dailyTotals(expenses: Expense[], monthKey: string): DailyTotal[]
   }));
 }
 
+export interface BurnUpPoint {
+  day: number;
+  date: string;
+  /** Spent so far by the end of this day; null for days still to come. */
+  actual: number | null;
+  /** The month's pace so far carried on to its end (from today on); null before today and outside the running month. */
+  projected: number | null;
+  /** The month before, spent so far by the same day; null past that month's last day. */
+  previous: number | null;
+}
+
+/**
+ * The month as running totals, day by day: what has been spent so far, where this pace ends up, and the
+ * month before for comparison. The projection meets the line at today and ends at projectedMonthEnd.
+ */
+export function burnUpSeries(confirmed: Expense[], monthKey: string, today: string): BurnUpPoint[] {
+  const currentMonth = today.slice(0, 7);
+  const days = dailyTotals(confirmed, monthKey);
+  const before = dailyTotals(confirmed, shiftMonthKey(monthKey, -1));
+  const inProgress = monthKey === currentMonth;
+  const lastActualDay = monthKey < currentMonth ? days.length : inProgress ? dayOfMonth(today) : 0;
+  const monthSpent = days.reduce((sum, day) => sum + day.totalSatang, 0);
+  const perDay = inProgress ? monthSpent / lastActualDay : 0;
+
+  let running = 0;
+  let previousRunning = 0;
+  return days.map((day, index) => {
+    running += day.totalSatang;
+    const previousDay = before[index];
+    if (previousDay) previousRunning += previousDay.totalSatang;
+    return {
+      day: day.day,
+      date: day.date,
+      actual: day.day <= lastActualDay ? running : null,
+      projected: inProgress && day.day >= lastActualDay ? Math.round(perDay * day.day) : null,
+      previous: previousDay ? previousRunning : null,
+    };
+  });
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Per-category budgets
 // ---------------------------------------------------------------------------------------------------

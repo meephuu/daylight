@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { announceNotesChanged } from "@/lib/notesSync";
 import {
   bringNoteToFront,
   createImageNote,
@@ -18,6 +19,12 @@ import {
 } from "@/lib/db/notes";
 
 export const NOTES_KEY = ["notes"] as const;
+
+/** After a change: read the notes again here, and tell the other windows (a floating note, the board). */
+function refreshNotes(queryClient: QueryClient) {
+  announceNotesChanged();
+  return queryClient.invalidateQueries({ queryKey: NOTES_KEY });
+}
 
 export function useNotes() {
   return useQuery({ queryKey: NOTES_KEY, queryFn: listNotes });
@@ -49,7 +56,7 @@ function useOptimisticNoteMutation<TVariables>(
     onError: (_error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(NOTES_KEY, context.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: NOTES_KEY }),
+    onSettled: () => refreshNotes(queryClient),
   });
 }
 
@@ -57,7 +64,7 @@ export function useCreateNote() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: NewNote) => createNote(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: NOTES_KEY }),
+    onSuccess: () => refreshNotes(queryClient),
   });
 }
 
@@ -68,7 +75,7 @@ export function useCreateImageNote() {
     onSuccess: (id, input) => {
       // The picture is already in hand, so the new note can show it without reading it back.
       queryClient.setQueryData(noteImageKey(id), input.data);
-      return queryClient.invalidateQueries({ queryKey: NOTES_KEY });
+      return refreshNotes(queryClient);
     },
   });
 }
@@ -100,7 +107,7 @@ export function useReplaceNoteImage() {
       if (context?.previousNotes) queryClient.setQueryData(NOTES_KEY, context.previousNotes);
       if (context?.previousImage !== undefined) queryClient.setQueryData(noteImageKey(id), context.previousImage);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: NOTES_KEY }),
+    onSettled: () => refreshNotes(queryClient),
   });
 }
 
@@ -110,7 +117,7 @@ export function useUpdateNoteText() {
   return useMutation({
     mutationFn: ({ id, title, content }: { id: number; title: string; content: string }) =>
       updateNoteText(id, title, content),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: NOTES_KEY }),
+    onSuccess: () => refreshNotes(queryClient),
   });
 }
 

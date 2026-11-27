@@ -24,13 +24,13 @@ A private, offline, single-user dashboard whose background follows the actual ti
 
 - Desktop window, often left open beside study work; checked repeatedly rather than used in long sessions.
 - Bangkok timezone; weeks start on Sunday; currency is Thai baht.
-- Data lives in a local SQLite file (tauri-plugin-sql); no account, no sync (sync is a deferred plan).
+- Data lives in a local SQLite file (tauri-plugin-sql). Since 2026-11-27 (owner's request) the calendar can sync two-way with Apple Calendar on iCloud (Apple ID + app-specific password, kept in Windows Credential Manager); tasks with a due date are copied one way into a "Daylight Tasks" calendar; Thai holidays come from a public feed. Everything else stays local.
 - Tray "Quick add task" brings the window up with the quick-add input focused.
 
 ## Capabilities and Constraints
 
 - Pages: Home, Tasks, Calendar, Notes, Habits, Training, Expenses, Music, App, Weekly review, Settings.
-- App (added at the owner's request, 2026-11-19, migration 017): Quick Access, shortcuts to apps on this PC and to websites (opened in a chosen browser), A-Z; Screen Time is a placeholder for later, and ordering by use will come from it.
+- App (added at the owner's request, 2026-11-19, migration 017): Quick Access, shortcuts to apps on this PC and to websites (opened in a chosen browser), A-Z or Most used; and Screen Time (added 2026-11-27, migration 019): how long each app on this PC is in front, counted locally while someone is at the PC, by day and week.
 - Music: Spotify on this PC through Windows media controls (no account), a local listening history (migration 013, added at the owner's request), and optionally the Spotify Web API (owner's own developer app, PKCE sign-in) for search, queue and playlists.
 - Since 2026-11-12 the redesign is the installed Daylight: release builds upgrade the original app in place (same identifier, same real data); dev builds use a separate identifier and a test copy of the data. The real data must never be lost: back it up before every install.
 - UI redesign only: database schema, queries, and features stay as they are.
@@ -41,7 +41,7 @@ A private, offline, single-user dashboard whose background follows the actual ti
 - Name: Daylight (this version: Daylight 2.0). Existing logo in src/assets/logo.png and app icons.
 - The time-of-day sky is the signature and is to be made the star of 2.0 (owner's decision).
 - Owner's binding visual direction for 2.0: glassy, with noticeably more color than v1.
-- Owner uses the app mostly in dark mode; light mode must still work.
+- Themes (owner's decision, 2026-11-27): Dark, a plain black window with one orange accent, and Sky, the live time-of-day sky. No light theme.
 
 ## Evidence on Hand
 

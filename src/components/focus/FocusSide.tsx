@@ -223,7 +223,7 @@ export function DayPane({
 
       {sessions.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">
-          {isToday ? "No focus yet today. Pick a task and press play." : "Nothing focused this day."}
+          {isToday ? "No focus yet today." : "Nothing focused this day."}
         </p>
       ) : (
         // Every session, newest first; a long day scrolls inside the pane.

@@ -24,6 +24,22 @@ export interface CalendarItem {
   repeatWeekdays: number[];
   /** Last day a repeating item may occur; null = forever. */
   repeatUntil: string | null;
+  /** Repeats every N weeks / months / years. */
+  repeatInterval: number;
+  /** Last day of an item that spans several days; null = it ends the day it starts. */
+  endDate: string | null;
+  /** The iCloud calendar it belongs to (null when not synced). */
+  calendarId: number | null;
+  /** Name of that calendar, for the editor. */
+  calendarName: string | null;
+  /** Made on another device (iPhone, Mac) rather than in Daylight. */
+  fromIcloud: boolean;
+  /** Repeats Daylight can only show, not edit ("2nd Tuesday"): every day it lands on. */
+  occurrenceDates: string[] | null;
+  /** One changed day of a repeating iCloud event. */
+  parentId: number | null;
+  /** Can't be edited here: a read-only calendar, a repeat Daylight can't express, or one changed day. */
+  readOnly: boolean;
   createdAt: string;
 }
 
@@ -38,6 +54,10 @@ export interface CalendarItemInput {
   repeatRule: RepeatRule;
   repeatWeekdays: number[];
   repeatUntil: string | null;
+  repeatInterval: number;
+  endDate: string | null;
+  /** iCloud calendar to save it in; null when not signed in to iCloud. */
+  calendarId: number | null;
 }
 
 export type OccurrenceState = "done" | "skipped";
@@ -60,6 +80,15 @@ const itemRowSchema = z.object({
   repeat_rule: z.enum(REPEAT_RULES),
   repeat_weekdays: z.string(),
   repeat_until: z.string().nullable(),
+  repeat_interval: z.number(),
+  end_date: z.string().nullable(),
+  calendar_id: z.number().nullable(),
+  calendar_name: z.string().nullable(),
+  calendar_color: z.string().nullable(),
+  calendar_writable: z.number().nullable(),
+  source: z.string(),
+  occurrence_dates: z.string().nullable(),
+  parent_id: z.number().nullable(),
   created_at: z.string(),
 });
 
@@ -76,28 +105,55 @@ function parseWeekdays(text: string): number[] {
     .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6);
 }
 
+function parseDates(text: string | null): string[] | null {
+  if (text === null) return null;
+  try {
+    const value: unknown = JSON.parse(text);
+    return Array.isArray(value) ? value.filter((day): day is string => typeof day === "string") : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Everything on the calendar, except items in iCloud calendars hidden in Settings. */
 export async function listCalendarItems(): Promise<CalendarItem[]> {
   const db = await getDb();
   const rows = await db.select<unknown>(
-    `SELECT id, kind, title, notes, start_date, start_time, end_time, color, repeat_rule,
-            repeat_weekdays, repeat_until, created_at
-     FROM calendar_items
-     ORDER BY start_date, COALESCE(start_time, '99:99'), id`,
+    `SELECT i.id, i.kind, i.title, i.notes, i.start_date, i.start_time, i.end_time, i.color, i.repeat_rule,
+            i.repeat_weekdays, i.repeat_until, i.repeat_interval, i.end_date, i.calendar_id, i.source,
+            i.occurrence_dates, i.parent_id, i.created_at,
+            c.name AS calendar_name, c.color AS calendar_color, c.writable AS calendar_writable
+     FROM calendar_items i
+     LEFT JOIN icloud_calendars c ON c.id = i.calendar_id
+     WHERE c.id IS NULL OR c.shown = 1
+     ORDER BY i.start_date, COALESCE(i.start_time, '99:99'), i.id`,
   );
-  return z.array(itemRowSchema).parse(rows).map((row) => ({
-    id: row.id,
-    kind: row.kind,
-    title: row.title,
-    notes: row.notes,
-    startDate: row.start_date,
-    startTime: row.start_time,
-    endTime: row.end_time,
-    color: row.color,
-    repeatRule: row.repeat_rule,
-    repeatWeekdays: parseWeekdays(row.repeat_weekdays),
-    repeatUntil: row.repeat_until,
-    createdAt: row.created_at,
-  }));
+  return z.array(itemRowSchema).parse(rows).map((row) => {
+    const occurrenceDates = parseDates(row.occurrence_dates);
+    return {
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      notes: row.notes,
+      startDate: row.start_date,
+      startTime: row.start_time,
+      endTime: row.end_time,
+      // An item in an iCloud calendar wears that calendar's colour, as it does on the iPhone.
+      color: row.calendar_color ?? row.color,
+      repeatRule: row.repeat_rule,
+      repeatWeekdays: parseWeekdays(row.repeat_weekdays),
+      repeatUntil: row.repeat_until,
+      repeatInterval: Math.max(1, row.repeat_interval),
+      endDate: row.end_date,
+      calendarId: row.calendar_id,
+      calendarName: row.calendar_name,
+      fromIcloud: row.source === "icloud",
+      occurrenceDates,
+      parentId: row.parent_id,
+      readOnly: row.parent_id !== null || occurrenceDates !== null || row.calendar_writable === 0,
+      createdAt: row.created_at,
+    };
+  });
 }
 
 function weekdaysText(input: CalendarItemInput): string {
@@ -105,13 +161,19 @@ function weekdaysText(input: CalendarItemInput): string {
   return [...new Set(input.repeatWeekdays)].sort((a, b) => a - b).join(",");
 }
 
+/** A multi-day end only makes sense after the start day. */
+function endDateValue(input: CalendarItemInput): string | null {
+  return input.endDate !== null && input.endDate > input.startDate ? input.endDate : null;
+}
+
 export async function createCalendarItem(input: CalendarItemInput): Promise<void> {
   const db = await getDb();
   const repeating = input.repeatRule !== "none";
   await db.execute(
     `INSERT INTO calendar_items
-       (kind, title, notes, start_date, start_time, end_time, color, repeat_rule, repeat_weekdays, repeat_until)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       (kind, title, notes, start_date, start_time, end_time, color, repeat_rule, repeat_weekdays, repeat_until,
+        repeat_interval, end_date, calendar_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
     [
       input.kind,
       input.title,
@@ -123,6 +185,9 @@ export async function createCalendarItem(input: CalendarItemInput): Promise<void
       input.repeatRule,
       weekdaysText(input),
       repeating ? input.repeatUntil : null,
+      repeating ? Math.max(1, input.repeatInterval) : 1,
+      endDateValue(input),
+      input.calendarId,
     ],
   );
 }
@@ -133,8 +198,9 @@ export async function updateCalendarItem(id: number, input: CalendarItemInput): 
   await db.execute(
     `UPDATE calendar_items
         SET title = $1, notes = $2, start_date = $3, start_time = $4, end_time = $5, color = $6,
-            repeat_rule = $7, repeat_weekdays = $8, repeat_until = $9
-      WHERE id = $10`,
+            repeat_rule = $7, repeat_weekdays = $8, repeat_until = $9, repeat_interval = $10, end_date = $11,
+            calendar_id = $12
+      WHERE id = $13`,
     [
       input.title,
       input.notes,
@@ -145,15 +211,25 @@ export async function updateCalendarItem(id: number, input: CalendarItemInput): 
       input.repeatRule,
       weekdaysText(input),
       repeating ? input.repeatUntil : null,
+      repeating ? Math.max(1, input.repeatInterval) : 1,
+      endDateValue(input),
+      input.calendarId,
       id,
     ],
   );
 }
 
-/** Moves a one-off item to another day (drag-and-drop on the calendar). */
+/** Moves a one-off item to another day (drag-and-drop on the calendar); a multi-day item keeps its length. */
 export async function moveCalendarItem(id: number, startDate: string): Promise<void> {
   const db = await getDb();
-  await db.execute("UPDATE calendar_items SET start_date = $1 WHERE id = $2", [startDate, id]);
+  await db.execute(
+    `UPDATE calendar_items
+        SET end_date = CASE WHEN end_date IS NULL THEN NULL
+                            ELSE date(end_date, (CAST(julianday($1) - julianday(start_date) AS INTEGER)) || ' days') END,
+            start_date = $1
+      WHERE id = $2`,
+    [startDate, id],
+  );
 }
 
 /** Removes the whole series; its per-day states are removed too (ON DELETE CASCADE). */

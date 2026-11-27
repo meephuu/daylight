@@ -32,8 +32,13 @@ export const SKY_COLORS_KEY = "miniSkyColors";
 const SHARED_VARS = ["--sky-accent", "--sky-top", "--sky-mid"] as const;
 
 export function shareSkyColors(): void {
-  const style = getComputedStyle(document.documentElement);
-  const colors = Object.fromEntries(SHARED_VARS.map((name) => [name, style.getPropertyValue(name).trim()]));
+  // The colours being faded to (the inline values), not the computed ones: while the accent fades, the
+  // computed value is part-way, and the mini windows fade on their own.
+  const root = document.documentElement;
+  const computed = getComputedStyle(root);
+  const colors = Object.fromEntries(
+    SHARED_VARS.map((name) => [name, (root.style.getPropertyValue(name) || computed.getPropertyValue(name)).trim()]),
+  );
   try {
     const value = JSON.stringify(colors);
     if (localStorage.getItem(SKY_COLORS_KEY) !== value) localStorage.setItem(SKY_COLORS_KEY, value);
@@ -51,4 +56,17 @@ export function applySharedSkyColors(): void {
   } catch {
     // Keeps its default colours.
   }
+  markSkyLive();
+}
+
+/**
+ * Turns on the sky's fades (`[data-sky-live]` in index.css) once the first sky colours are on <html>.
+ * Their style is resolved first, so the first colours go in at once and only later changes fade.
+ */
+export function markSkyLive(): void {
+  const root = document.documentElement;
+  if ("skyLive" in root.dataset) return;
+  // Reading a layout value resolves the whole page's style (the sky layers too), not only <html>'s.
+  void root.offsetWidth;
+  root.dataset.skyLive = "";
 }

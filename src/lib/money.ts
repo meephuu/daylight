@@ -11,6 +11,12 @@ export function formatTHB(satang: number): string {
   return `${sign}THB ${amountFormat.format(Math.abs(satang) / 100)}`;
 }
 
+/** 123400 -> "1,234.00": the amount without the currency, for numbers set with their own "THB" unit. */
+export function formatBahtAmount(satang: number): string {
+  const sign = satang < 0 ? "-" : "";
+  return `${sign}${amountFormat.format(Math.abs(satang) / 100)}`;
+}
+
 /** 1,284 / 12.9K - for chart labels, where space is tight (no currency prefix). */
 export function formatCompactBaht(satang: number): string {
   return compactFormat.format(satang / 100);

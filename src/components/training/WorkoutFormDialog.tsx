@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
 import { z } from "zod";
+import { InlineConfirm } from "@/components/InlineConfirm";
 import { OptionSelect } from "@/components/OptionSelect";
 import { TimePicker } from "@/components/pickers/TimePicker";
 import { Button } from "@/components/ui/button";
@@ -9,7 +11,6 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useConfirm } from "@/hooks/useConfirm";
 import { useCreateWorkout, useDeleteWorkout, useUpdateWorkout } from "@/hooks/useWorkouts";
 import { WORKOUT_CATEGORIES, type Workout, type WorkoutInput } from "@/lib/db/workouts";
 import { CATEGORY_INFO, DAY_NAMES } from "@/lib/training";
@@ -71,7 +72,8 @@ function WorkoutForm({ workout, defaultDay, weekStart, onDone }: WorkoutFormProp
   const createWorkout = useCreateWorkout();
   const updateWorkout = useUpdateWorkout();
   const deleteWorkout = useDeleteWorkout();
-  const { confirm, dialog: confirmDialog } = useConfirm();
+  // Deleting asks in the form's own footer, never in a second dialog stacked on this one.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const {
     register,
@@ -123,12 +125,6 @@ function WorkoutForm({ workout, defaultDay, weekStart, onDone }: WorkoutFormProp
 
   async function handleDelete() {
     if (!workout) return;
-    const confirmed = await confirm({
-      title: "Delete workout?",
-      description: `“${workout.title}” will be removed from this week onward. Earlier weeks keep it and their completion history.`,
-      confirmLabel: "Delete workout",
-    });
-    if (!confirmed) return;
     await deleteWorkout.mutateAsync({ id: workout.id, weekStart });
     onDone();
   }
@@ -227,9 +223,19 @@ function WorkoutForm({ workout, defaultDay, weekStart, onDone }: WorkoutFormProp
         <Textarea id="workout-notes" rows={2} placeholder="Warm-up, focus points, where to train…" {...register("notes")} />
       </div>
 
+      {workout && confirmingDelete ? (
+        <InlineConfirm
+          title={`Delete “${workout.title}”?`}
+          detail="Removed from this week onward. Earlier weeks keep it and their history."
+          confirmLabel="Delete workout"
+          busy={deleteWorkout.isPending}
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={() => void handleDelete()}
+        />
+      ) : (
       <DialogFooter className="sm:justify-between">
         {workout ? (
-          <Button type="button" variant="ghost" className="text-destructive" onClick={() => void handleDelete()}>
+          <Button type="button" variant="ghost" className="text-destructive" onClick={() => setConfirmingDelete(true)}>
             <Trash2 className="size-4" />
             Delete
           </Button>
@@ -245,7 +251,7 @@ function WorkoutForm({ workout, defaultDay, weekStart, onDone }: WorkoutFormProp
           </Button>
         </div>
       </DialogFooter>
-      {confirmDialog}
+      )}
     </form>
   );
 }

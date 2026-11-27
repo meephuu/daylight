@@ -159,7 +159,7 @@ export default function HabitsPage() {
 
       {visible.length === 0 && !habitsQuery.isPending && (
         <p className="py-8 text-center text-sm text-muted-foreground">
-          No habits yet. Click “New habit” to create your first one.
+          No habits yet.
         </p>
       )}
 
@@ -195,10 +195,6 @@ export default function HabitsPage() {
           {showArchived ? "Hide" : "Show"} archived ({archivedCount})
         </Button>
       )}
-
-      <p className="px-1 text-xs text-foreground/70">
-        Click a circle in the heatmap to log (or cycle) that day, e.g. to fill in a day you missed. Drag a card by its grip to change the order.
-      </p>
 
       <HabitFormDialog open={formOpen} onOpenChange={setFormOpen} habit={editing} />
       {confirmDialog}

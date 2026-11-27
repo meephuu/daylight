@@ -76,41 +76,44 @@
 @property --sky-accent { syntax: "<color>"; inherits: true; initial-value: #a08cff; }
 
 /*
- * Light theme: bright sky, white glass, deep ink.
- * Glass fills are translucent on purpose: the sky shows through every slab.
+ * Base tokens: the light palette. No theme uses it any more (every theme sets `.dark`; a plain light
+ * theme was tried on 2026-11-27 and dropped), so it only backs styles that read a token outside `.dark`.
+ * It was: the Dark theme turned inside out: a plain white window,
+ * white glass, black ink, grey hairlines and the same fixed orange accent. No sky.
+ * Glass fills stay translucent: the album colour shows through every slab.
  */
 :root {
     color-scheme: light;
     --radius: 0.875rem;
 
-    --background: #e8eefa;
-    --foreground: #0d1430;
-    --card: rgb(255 255 255 / 0.62);
-    --card-foreground: #0d1430;
-    --popover: rgb(250 252 255 / 0.9);
-    --popover-foreground: #0d1430;
-    --primary: #111a44;
-    --primary-foreground: #ffffff;
-    --secondary: rgb(17 26 68 / 0.07);
-    --secondary-foreground: #0d1430;
-    --muted: rgb(17 26 68 / 0.06);
-    --muted-foreground: #475073;
-    --accent: rgb(17 26 68 / 0.08);
-    --accent-foreground: #0d1430;
+    --background: #f9f9f9;
+    --foreground: #000000;
+    --card: rgb(255 255 255 / 0.72);
+    --card-foreground: #000000;
+    --popover: rgb(255 255 255 / 0.96);
+    --popover-foreground: #000000;
+    --primary: #000000;
+    --primary-foreground: #f9f9f9;
+    --secondary: rgb(0 0 0 / 0.05);
+    --secondary-foreground: #000000;
+    --muted: rgb(0 0 0 / 0.045);
+    --muted-foreground: #646464;
+    --accent: rgb(0 0 0 / 0.06);
+    --accent-foreground: #000000;
     --destructive: #d2334c;
     --success: #16855a;
     --warning: #b86e00;
-    --border: rgb(17 26 68 / 0.1);
-    --input: rgb(17 26 68 / 0.16);
+    --border: rgb(167 167 167 / 0.45);
+    --input: rgb(167 167 167 / 0.7);
     --ring: var(--sky-accent);
 
     /* Glass */
-    --glass-fill: rgb(255 255 255 / 0.58);
-    --glass-fill-strong: rgb(255 255 255 / 0.86);
-    --glass-edge: rgb(255 255 255 / 0.7);
-    --glass-rim: rgb(17 26 68 / 0.08);
-    --glass-shadow: 0 6px 20px -12px rgb(20 30 80 / 0.28);
-    --glass-well: rgb(17 26 68 / 0.05);
+    --glass-fill: rgb(255 255 255 / 0.72);
+    --glass-fill-strong: rgb(255 255 255 / 0.96);
+    --glass-edge: rgb(255 255 255 / 0.9);
+    --glass-rim: rgb(0 0 0 / 0.07);
+    --glass-shadow: 0 6px 20px -12px rgb(0 0 0 / 0.16);
+    --glass-well: rgb(0 0 0 / 0.04);
 
     --chart-1: #2a72d9;
     --chart-2: #e0552f;
@@ -118,15 +121,19 @@
     --chart-4: #c08000;
     --chart-5: #d6528f;
     --sidebar: var(--glass-fill);
-    --sidebar-foreground: #0d1430;
-    --sidebar-primary: #111a44;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: rgb(17 26 68 / 0.08);
-    --sidebar-accent-foreground: #0d1430;
-    --sidebar-border: rgb(17 26 68 / 0.1);
+    --sidebar-foreground: #000000;
+    --sidebar-primary: #000000;
+    --sidebar-primary-foreground: #f9f9f9;
+    --sidebar-accent: rgb(0 0 0 / 0.06);
+    --sidebar-accent-foreground: #000000;
+    --sidebar-border: rgb(167 167 167 / 0.45);
     --sidebar-ring: var(--sky-accent);
 
-    /* Validated categorical series (dataviz validator, light, glass surface #f3f6fc): all checks pass. */
+    /* Text on an accent fill; SkyBackground sets it to suit the accent showing (index.css only holds the
+       first paint's value). */
+    --sky-accent-ink: #000000;
+
+    /* Validated categorical series (dataviz validator, light, glass surface #fdfdfd): all checks pass. */
     --series-1: #2a72d9;
     --series-2: #e0552f;
     --series-3: #14957f;
@@ -137,7 +144,7 @@
     --series-8: #d6404a;
 }
 
-/* Dark theme (the owner's usual one): deep sky, clear smoked glass, light ink. */
+/* Sky theme (the old Dark theme): the live sky, clear smoked glass, light ink. Dark also builds on it. */
 .dark {
     color-scheme: dark;
     --background: #070b22;
@@ -182,6 +189,8 @@
     --sidebar-border: rgb(255 255 255 / 0.12);
     --sidebar-ring: var(--sky-accent);
 
+    --sky-accent-ink: #0b1033;
+
     /* Validated categorical series (dataviz validator, dark, glass surface #161b3a): all checks pass. */
     --series-1: #3d8ef5;
     --series-2: #e35a3c;
@@ -194,29 +203,32 @@
 }
 
 /*
- * Black theme: Daylight 1.0's plain dark look. Sits on top of `.dark` (both classes are set) and swaps
- * the navy-tinted glass and ink for neutral greys over a still black window.
+ * Dark theme (the old Black theme): a plain black window with neutral grey glass and one fixed orange
+ * accent. Sits on top of `.dark` (Tailwind's `dark:` styles apply) and swaps the Sky theme's colours.
+ * Palette (owner's, 2026-11-27): black #000000, white #f9f9f9, light grey #a7a7a7, grey #646464, orange
+ * #ff7100 (the accent: SkyBackground's plainSky).
  */
-.black {
-    --background: #0a0a0a;
+.dark.plain {
+    --background: #000000;
     --card: #171717;
     --popover: rgb(23 23 23 / 0.96);
-    --primary: #ebebeb;
-    --primary-foreground: #171717;
-    --secondary: rgb(255 255 255 / 0.08);
-    --muted: rgb(255 255 255 / 0.07);
-    --muted-foreground: #a3a3a3;
-    --accent: rgb(255 255 255 / 0.09);
-    --foreground: #fafafa;
-    --card-foreground: #fafafa;
-    --popover-foreground: #fafafa;
-    --secondary-foreground: #fafafa;
-    --accent-foreground: #fafafa;
-    --border: rgb(255 255 255 / 0.1);
-    --input: rgb(255 255 255 / 0.15);
-    --ring: #7aa2ff;
+    --primary: #f9f9f9;
+    --primary-foreground: #000000;
+    --secondary: rgb(249 249 249 / 0.08);
+    --muted: rgb(249 249 249 / 0.07);
+    --muted-foreground: #a7a7a7;
+    --accent: rgb(249 249 249 / 0.09);
+    --foreground: #f9f9f9;
+    --card-foreground: #f9f9f9;
+    --popover-foreground: #f9f9f9;
+    --secondary-foreground: #f9f9f9;
+    --accent-foreground: #f9f9f9;
+    --border: rgb(100 100 100 / 0.45);
+    --input: rgb(100 100 100 / 0.6);
+    --ring: #ff7100;
 
-    /* See-through glass like the other themes: the album colour and stars show through the slabs. */
+    /* See-through glass like the other themes: the album colour shows through the slabs. Kept at the
+       original near-black grey (the owner found #333333 glass too bright). */
     --glass-fill: rgb(24 24 24 / 0.42);
     --glass-fill-strong: rgb(23 23 23 / 0.96);
     --glass-edge: rgb(255 255 255 / 0.16);
@@ -224,13 +236,13 @@
     --glass-shadow: 0 8px 24px -14px rgb(0 0 0 / 0.7);
     --glass-well: rgb(0 0 0 / 0.3);
 
-    --sidebar-foreground: #fafafa;
-    --sidebar-primary: #ebebeb;
-    --sidebar-primary-foreground: #171717;
-    --sidebar-accent: rgb(255 255 255 / 0.09);
-    --sidebar-accent-foreground: #fafafa;
-    --sidebar-border: rgb(255 255 255 / 0.1);
-    --sidebar-ring: #7aa2ff;
+    --sidebar-foreground: #f9f9f9;
+    --sidebar-primary: #f9f9f9;
+    --sidebar-primary-foreground: #000000;
+    --sidebar-accent: rgb(249 249 249 / 0.09);
+    --sidebar-accent-foreground: #f9f9f9;
+    --sidebar-border: rgb(100 100 100 / 0.45);
+    --sidebar-ring: #ff7100;
 }
 
 @layer base {
@@ -308,32 +320,42 @@
 
 /* ------------------------------------------------------------------ the sky */
 
-/*
- * Ink on the sky (owner's request): in the light theme, text set straight on the sky (outside the
- * glass) is white at every hour. Glass keeps the theme's own ink.
- */
-:root:not(.dark) .sky-ink {
-  --foreground: #ffffff;
-  --muted-foreground: rgb(255 255 255 / 0.86);
-}
-:root:not(.dark) .sky-ink :is(.pane, .glass, .glass-strong, .sky-tint, [data-glass]) {
-  --foreground: #0d1430;
-  --muted-foreground: #475073;
-  /* The colour itself is inherited as already computed (white), so it is set again here too. */
-  color: var(--foreground);
-}
-
 .sky {
   background:
     linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 58%, var(--sky-bottom) 100%);
+}
+/*
+ * Idle mode (components/IdleMode.tsx): once its cover is opaque the real sky is lifted above the app, so
+ * its stars and sun glow show around the clock, and the app under it stops drawing.
+ */
+[data-idle="on"] .sky-root {
+  z-index: 44;
+}
+[data-idle="on"] [data-idle-hide] {
+  visibility: hidden;
+}
+/* The sky fades between hours and themes, but only once the first colours are in (see below). */
+[data-sky-live] .sky {
   transition: --sky-top 1.2s linear, --sky-mid 1.2s linear, --sky-bottom 1.2s linear;
+}
+/*
+ * The accent fades to each new colour (a song's cover, the hour turning over, a theme switch) instead of
+ * jumping: slowly, with the same timing as the sun's glow and the album wash, so they move together.
+ * Switched on only once the first colours are in (data-sky-live, set by SkyBackground and the mini
+ * windows), so the app never opens on a fade.
+ */
+:root[data-sky-live] {
+  transition: --sky-accent 1.18s ease-in-out;
+}
+[data-motion="reduce"][data-sky-live] {
+  transition: none;
 }
 .sky-sun {
   width: 70vmax;
   height: 70vmax;
   transform: translate(-50%, -50%);
   background: radial-gradient(circle, var(--sky-glow) 0%, color-mix(in srgb, var(--sky-glow) 35%, transparent) 30%, transparent 68%);
-  transition: left 1.2s linear, top 1.2s linear, opacity 1.2s linear, --sky-glow 1.2s linear;
+  transition: left 1.2s linear, top 1.2s linear, opacity 1.2s linear, --sky-glow 1.18s ease-in-out;
 }
 
 /*
@@ -356,9 +378,9 @@
   transition:
     opacity 0.9s ease-out,
     width 1.2s ease-out,
-    --wash 1.2s ease-out;
+    --wash 1.18s ease-in-out;
 }
-/* Black theme: the colour pours down from the top of the window instead, on every page. */
+/* Dark theme: the colour pours down from the top of the window instead, on every page. */
 .album-wash.album-wash-top {
   width: auto;
   height: 70vh;
@@ -380,7 +402,7 @@
   transform-origin: center top;
   transform: scaleY(calc(1 + var(--pulse, 0) * 0.16));
 }
-/* With the pulse on (Light and Dark): the same colour poured in from the right edge, mirrored. */
+/* With the pulse on (Sky theme): the same colour poured in from the right edge, mirrored. */
 .album-wash.album-wash-right {
   mask-image: linear-gradient(to left, rgb(0 0 0 / 1.000) 6.0%, rgb(0 0 0 / 0.826) 13.3%, rgb(0 0 0 / 0.670) 20.7%, rgb(0 0 0 / 0.531) 28.0%, rgb(0 0 0 / 0.410) 35.3%, rgb(0 0 0 / 0.306) 42.7%, rgb(0 0 0 / 0.218) 50.0%, rgb(0 0 0 / 0.146) 57.3%, rgb(0 0 0 / 0.089) 64.7%, rgb(0 0 0 / 0.047) 72.0%, rgb(0 0 0 / 0.019) 79.3%, rgb(0 0 0 / 0.004) 86.7%, rgb(0 0 0 / 0.000) 94.0%);
 }
@@ -472,24 +494,20 @@
 
 /*
  * Chart tokens. --viz-bar is the app's main single-series colour (bars, meters, progress): the hour's
- * sky accent in light and dark, the first series blue in Black.
+ * sky accent in every theme (in Dark that is the fixed orange).
  */
 :root {
   --viz-bar: var(--sky-accent);
   --viz-warning: #fab219;
   --viz-critical: #d03b3b;
-  --viz-grid: rgb(17 26 68 / 0.1);
-  --viz-axis: rgb(17 26 68 / 0.22);
+  --viz-grid: rgb(0 0 0 / 0.1);
+  --viz-axis: rgb(0 0 0 / 0.22);
 }
 .dark {
   --viz-critical: #ff6b81;
   --viz-grid: rgb(255 255 255 / 0.1);
   --viz-axis: rgb(255 255 255 / 0.22);
 }
-.black {
-  --viz-bar: var(--series-1);
-}
-
 /*
  * Scrollbars everywhere: a slim, rounded bar with no track and no arrow buttons, invisible at rest and
  * shown while that element scrolls, or on hover. lib/scrollbars.ts marks the scrolling element with
@@ -528,7 +546,7 @@
   display: none;
 }
 :root {
-  --sb-thumb: 17 26 68;
+  --sb-thumb: 0 0 0;
 }
 .dark {
   --sb-thumb: 255 255 255;
@@ -678,6 +696,163 @@
 ::view-transition-new(root) {
   animation-duration: 360ms;
   animation-timing-function: var(--ease-out);
+}
+
+/*
+ * Launch animation, "From the logo" (components/ambient/LaunchIntro.tsx; owner's pick): the sidebar's logo
+ * flares like a small sun and a ring of light opens a layer of night outward from it, revealing the app,
+ * in the hour's colours. Masks and blend modes only (no blur), so it stays smooth while the app loads.
+ */
+@property --intro-d {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  overflow: hidden;
+  animation: intro-open 1500ms cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+.intro > div {
+  position: absolute;
+  inset: 0;
+}
+@keyframes intro-open {
+  0%,
+  12% {
+    --intro-d: 0px;
+  }
+  100% {
+    --intro-d: 180vmax;
+  }
+}
+.intro-night {
+  background: rgb(3 4 13);
+  mask-image: radial-gradient(circle at var(--ox) var(--oy), transparent var(--intro-d), black calc(var(--intro-d) + 160px));
+  animation: intro-night-out 1500ms linear both;
+}
+@keyframes intro-night-out {
+  0%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.intro-light {
+  background: radial-gradient(
+    circle at var(--ox) var(--oy),
+    transparent calc(var(--intro-d) - 90px),
+    color-mix(in srgb, var(--sky-glow) 70%, white) var(--intro-d),
+    transparent calc(var(--intro-d) + 70px)
+  );
+  mix-blend-mode: screen;
+  animation: intro-ring-fade 1500ms linear both;
+}
+@keyframes intro-ring-fade {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.intro-core {
+  inset: auto !important;
+  left: var(--ox);
+  top: var(--oy);
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: radial-gradient(circle, #fffaf0 0%, color-mix(in srgb, var(--sky-glow) 80%, white) 24%, transparent 70%);
+  mix-blend-mode: screen;
+  animation: intro-flare 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes intro-flare {
+  0% {
+    scale: 0.2;
+    opacity: 0;
+  }
+  25% {
+    scale: 1.3;
+    opacity: 1;
+  }
+  100% {
+    scale: 4;
+    opacity: 0;
+  }
+}
+[data-motion="reduce"] .intro {
+  display: none;
+}
+
+/*
+ * Idle mode (components/IdleMode.tsx), "sink into the sky": the app (the old root picture) shrinks back a
+ * little, blurs and fades while the clock (its own picture, "idle") comes into focus in its place; the sky
+ * stays put underneath. Leaving runs it backwards. Only while <html> has .vt-idle-in / .vt-idle-out, so
+ * the theme switch keeps its plain cross-fade.
+ */
+@keyframes idle-sink-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
+    filter: blur(10px);
+  }
+}
+@keyframes idle-focus-in {
+  from {
+    opacity: 0;
+    scale: 1.03;
+    filter: blur(10px);
+  }
+}
+@keyframes idle-plain-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes idle-focus-out {
+  to {
+    opacity: 0;
+    scale: 1.03;
+    filter: blur(10px);
+  }
+}
+@keyframes idle-rise-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    filter: blur(10px);
+  }
+}
+html.vt-idle-in::view-transition-old(root) {
+  animation: idle-sink-out 800ms var(--ease-out) both;
+}
+html.vt-idle-in::view-transition-new(root) {
+  animation: idle-plain-in 800ms var(--ease-out) both;
+}
+html.vt-idle-in::view-transition-new(idle) {
+  animation: idle-focus-in 800ms var(--ease-out) both;
+}
+html.vt-idle-out::view-transition-old(idle) {
+  animation: idle-focus-out 600ms var(--ease-out) both;
+}
+html.vt-idle-out::view-transition-old(root) {
+  animation: none;
+}
+html.vt-idle-out::view-transition-new(root) {
+  animation: idle-rise-in 800ms var(--ease-out) both;
 }
 
 /*

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useCalendarItems, useOccurrenceStates, useSetOccurrenceState } from "@/hooks/useCalendarItems";
+import { useVisibleHolidays } from "@/hooks/useIcloud";
 import { useSetTaskStatus, useTasks } from "@/hooks/useTasks";
 import { stateMap } from "@/lib/calendarItems";
 import { entriesForDate, type ScheduleEntry } from "@/lib/schedule";
@@ -25,11 +26,12 @@ export function useDayEntries(date: string) {
   const statesQuery = useOccurrenceStates();
   const setTaskStatus = useSetTaskStatus();
   const setOccurrenceState = useSetOccurrenceState();
+  const holidays = useVisibleHolidays();
 
   const states = useMemo(() => stateMap(statesQuery.data ?? []), [statesQuery.data]);
   const entries = useMemo(
-    () => entriesForDate(date, tasksQuery.data ?? [], itemsQuery.data ?? [], states),
-    [date, tasksQuery.data, itemsQuery.data, states],
+    () => entriesForDate(date, tasksQuery.data ?? [], itemsQuery.data ?? [], states, undefined, holidays),
+    [date, tasksQuery.data, itemsQuery.data, states, holidays],
   );
 
   function toggle(entry: ScheduleEntry) {
@@ -38,7 +40,7 @@ export function useDayEntries(date: string) {
     } else if (entry.occurrence && entry.kind === "reminder") {
       setOccurrenceState.mutate({
         itemId: entry.occurrence.item.id,
-        date: entry.date,
+        date: entry.occurrence.instanceDate,
         state: entry.done ? null : "done",
       });
     }

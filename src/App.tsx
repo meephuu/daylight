@@ -7,6 +7,7 @@ import CalendarPage from "@/pages/Calendar";
 import ExpensesPage from "@/pages/Expenses";
 import FocusPage from "@/pages/Focus";
 import HabitsPage from "@/pages/Habits";
+import FloatingNote from "@/pages/FloatingNote";
 import HomePage from "@/pages/Home";
 import MiniPlayer from "@/pages/MiniPlayer";
 import MiniTimer from "@/pages/MiniTimer";
@@ -26,6 +27,8 @@ export default function App() {
           <Route path="mini" element={<MiniTimer />} />
           {/* The mini player window (Music page): no shell, just the player. */}
           <Route path="mini-player" element={<MiniPlayer />} />
+          {/* A post-it floating on the screen (Notes board): no shell, just the note. */}
+          <Route path="note/:id" element={<FloatingNote />} />
           <Route element={<Layout />}>
             <Route index element={<HomePage />} />
             <Route path="tasks" element={<TasksPage />} />

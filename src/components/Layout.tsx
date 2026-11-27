@@ -10,6 +10,7 @@ import {
   Disc3,
   Home,
   LayoutGrid,
+  CircleDot,
   PanelLeftClose,
   PanelLeftOpen,
   Repeat,
@@ -24,12 +25,18 @@ import { SkyBackground } from "@/components/ambient/SkyBackground";
 import { TimeOfDayDebugPanel } from "@/components/ambient/TimeOfDayDebugPanel";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { FocusService } from "@/components/focus/FocusService";
+import { IcloudSyncService } from "@/hooks/useIcloud";
 import { Toaster } from "@/components/Toaster";
 import { TitleBar } from "@/components/TitleBar";
 import { TrayEvents } from "@/components/TrayEvents";
 import { SkyOrb } from "@/components/ambient/SkyOrb";
 import { SHOW_TIME_DEBUG_PANEL, useWeather } from "@/lib/ambient";
 import { NowPlayingService } from "@/lib/nowPlaying";
+import { useNotesSync } from "@/lib/notesSync";
+import { IdleMode } from "@/components/IdleMode";
+import { LaunchIntro } from "@/components/ambient/LaunchIntro";
+import { useIdleMode } from "@/lib/idle";
+import { ScreenTimeService } from "@/hooks/useScreenTime";
 import { applyOrder, useSidebar } from "@/lib/sidebar";
 import { cn } from "@/lib/utils";
 
@@ -257,19 +264,22 @@ function usePageEntrance(pageRef: React.RefObject<HTMLElement | null>, pathname:
 export function Layout() {
   const location = useLocation();
   const { compact, setCompact, order, dragging } = useSidebar();
+  const setIdle = useIdleMode((state) => state.setActive);
   const rain = useWeather((state) => state.rain);
   const asideRef = useRef<HTMLElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
   const { slab, placed } = useActiveSlab(asideRef, location.pathname, order, dragging);
   usePageEntrance(pageRef, location.pathname);
+  // A note floating on the screen can be edited there; the board picks the change up.
+  useNotesSync();
 
   const section = [...NAV_ITEMS, SETTINGS_ITEM].find((item) =>
     item.to === "/" ? location.pathname === "/" : location.pathname.startsWith(item.to),
   )?.label;
 
   return (
-    <div className="sky-ink flex h-screen flex-col text-foreground">
+    <div className="flex h-screen flex-col text-foreground">
       <SkyBackground />
       {/*
         The frosted top edge of the scroll area (see .scroll-veil). It lives outside the scroll area so it can
@@ -279,6 +289,7 @@ export function Layout() {
       <div
         ref={veilRef}
         aria-hidden="true"
+        data-idle-hide
         className="scroll-veil pointer-events-none fixed top-0 right-0 z-30 h-20 transition-[left] duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
         style={{ left: (compact ? 60 : 212) + 12 }}
       >
@@ -288,7 +299,7 @@ export function Layout() {
         <span />
       </div>
       <TitleBar section={section} />
-      <div className="flex min-h-0 flex-1 gap-3 px-3 pb-3">
+      <div data-idle-hide className="flex min-h-0 flex-1 gap-3 px-3 pb-3">
         {/*
           The sidebar: full (icons and labels) or small (a thin rail of icons). Switching slides the width
           while every icon stays exactly where it is; the labels fade and are clipped by the narrowing rail.
@@ -313,7 +324,9 @@ export function Layout() {
           )}
 
           <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-4">
-            <SkyOrb />
+            <span data-launch-origin className="grid shrink-0">
+              <SkyOrb />
+            </span>
             <span
               className={cn("font-display text-[20px] font-semibold tracking-[-0.03em] whitespace-nowrap", LABEL_FADE, compact && "opacity-0")}
               aria-hidden={compact}
@@ -323,6 +336,20 @@ export function Layout() {
           </div>
           <MainNav compact={compact} />
           <div className="mt-auto flex flex-col gap-0.5 border-t border-foreground/10 pt-2">
+            {/* Idle mode: the app steps back to a quiet clock on the sky (components/IdleMode). */}
+            <button
+              type="button"
+              onClick={() => setIdle(true)}
+              aria-label="Idle mode"
+              title={compact ? "Idle mode" : "A quiet clock on the sky"}
+              className={cn(
+                ROW,
+                "h-9 text-[13px] text-foreground/55 transition-colors hover:bg-white/40 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 dark:hover:bg-white/[0.07]",
+              )}
+            >
+              <CircleDot className="size-[17px] shrink-0" />
+              <span className={cn(LABEL_FADE, compact && "opacity-0")}>Idle mode</span>
+            </button>
             <button
               type="button"
               onClick={() => setCompact(!compact)}
@@ -346,6 +373,13 @@ export function Layout() {
         <NowPlayingService />
         {/* The Focus timer, kept running on every page and in the tray. */}
         <FocusService />
+        {/* Apple Calendar sync and Thai holidays: at start, every few minutes and after edits. */}
+        <IcloudSyncService />
+        <IdleMode />
+        {/* The launch animation, once when the window first shows (picked in the Sky preview panel). */}
+        <LaunchIntro />
+        {/* Screen Time: writes what the tracker counted, every half minute (also while hidden in the tray). */}
+        <ScreenTimeService />
         <Toaster />
         {SHOW_TIME_DEBUG_PANEL && <TimeOfDayDebugPanel />}
         {/* relative: keeps absolutely positioned content (screen-reader tables) inside this scroll area instead of stretching the whole window */}

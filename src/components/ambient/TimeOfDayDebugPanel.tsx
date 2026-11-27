@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Clock, CloudRain, Pause, Play, X } from "lucide-react";
+import { Clock, CloudRain, Pause, Play, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { formatMinutes, useAmbientMinutes, useAmbientTime, useWeather } from "@/lib/ambient";
+import { useLaunchIntro } from "@/lib/launchIntro";
 import { skyAt } from "@/lib/sky";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,7 @@ export function TimeOfDayDebugPanel() {
   const minutes = useAmbientMinutes();
   const rain = useWeather((state) => state.rain);
   const setRain = useWeather((state) => state.setRain);
+  const playIntro = useLaunchIntro((state) => state.play);
 
   const minutesRef = useRef(minutes);
   minutesRef.current = minutes;
@@ -96,6 +98,14 @@ export function TimeOfDayDebugPanel() {
               {preset.label}
             </Button>
           ))}
+        </div>
+
+        {/* The launch animation ("From the logo"), replayed without restarting the app. */}
+        <div className="mt-3 border-t border-foreground/10 pt-3">
+          <Button variant="outline" size="sm" onClick={playIntro}>
+            <Sparkles className="size-4" />
+            Replay launch animation
+          </Button>
         </div>
 
         <div className="mt-3 flex items-center gap-3 border-t border-foreground/10 pt-3">

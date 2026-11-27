@@ -11,8 +11,10 @@ use tauri::{
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
+mod icloud;
 mod launcher;
 mod media;
+mod screentime;
 
 // Database file name, stored in the app's config directory (see Settings page later).
 const DB_URL: &str = "sqlite:my-dashboard.db";
@@ -124,6 +126,18 @@ fn migrations() -> Vec<Migration> {
             version: 17,
             description: "app shortcuts",
             sql: include_str!("../migrations/017_app_shortcuts.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 18,
+            description: "icloud calendar sync",
+            sql: include_str!("../migrations/018_icloud_sync.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 19,
+            description: "screen time",
+            sql: include_str!("../migrations/019_screen_time.sql"),
             kind: MigrationKind::Up,
         },
     ]
@@ -308,7 +322,7 @@ const FLOAT_GAP: f64 = 10.0;
 /// other apps, in the top-right corner of the screen the main window is on, `top` below the margin.
 /// Must be called from an async command: building a window from a synchronous command deadlocks the app
 /// on Windows (the command would hold the main thread that the new window needs).
-fn open_floating(app: &AppHandle, label: &str, route: &str, title: &str, width: f64, height: f64, top: f64, open: bool) -> Result<(), String> {
+fn open_floating(app: &AppHandle, label: &str, route: &str, title: &str, width: f64, height: f64, top: f64, open: bool, resizable: bool) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(label) {
         if open {
             let _ = window.show();
@@ -324,7 +338,8 @@ fn open_floating(app: &AppHandle, label: &str, route: &str, title: &str, width: 
     let mut builder = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App(route.into()))
         .title(title)
         .inner_size(width, height)
-        .resizable(false)
+        .resizable(resizable)
+        .min_inner_size(width.min(160.0), height.min(120.0))
         .maximizable(false)
         .minimizable(false)
         .decorations(false)
@@ -350,14 +365,118 @@ fn open_floating(app: &AppHandle, label: &str, route: &str, title: &str, width: 
 /// Opens (or closes) the mini timer, showing the Focus timer (the /mini route).
 #[tauri::command]
 async fn focus_mini(app: AppHandle, open: bool) -> Result<(), String> {
-    open_floating(&app, MINI_LABEL, "mini", "Daylight focus", MINI_WIDTH, MINI_HEIGHT, 0.0, open)
+    open_floating(&app, MINI_LABEL, "mini", "Daylight focus", MINI_WIDTH, MINI_HEIGHT, 0.0, open, false)
 }
 
 /// Opens (or closes) the mini player, showing what Spotify plays (the /mini-player route). It sits under
 /// the mini timer's spot, so the two never cover each other.
 #[tauri::command]
 async fn music_mini(app: AppHandle, open: bool) -> Result<(), String> {
-    open_floating(&app, PLAYER_LABEL, "mini-player", "Daylight music", PLAYER_WIDTH, PLAYER_HEIGHT, MINI_HEIGHT + FLOAT_GAP, open)
+    open_floating(&app, PLAYER_LABEL, "mini-player", "Daylight music", PLAYER_WIDTH, PLAYER_HEIGHT, MINI_HEIGHT + FLOAT_GAP, open, false)
+}
+
+/// Room around a floating note's paper inside its window (the page's padding), in logical pixels.
+const NOTE_PAD: f64 = 12.0;
+
+/// Opens (or closes) a post-it floating on the screen (the /note/:id route), one window per note, at the
+/// note's size on the board. `x`/`y` are where the note's paper should land, in physical screen pixels
+/// (with monitors at different scales, logical positions end up on the wrong screen); without them it goes
+/// top right, under the mini timer and player. The window is built hidden, placed on the monitor that
+/// holds that spot (kept fully on it), then shown on top of everything and given the focus. `query` goes
+/// on the route (the note's colour, so the paper shows before the note has loaded).
+#[tauri::command]
+async fn note_float(
+    app: AppHandle,
+    id: i64,
+    open: bool,
+    width: f64,
+    height: f64,
+    x: Option<f64>,
+    y: Option<f64>,
+    query: Option<String>,
+) -> Result<(), String> {
+    let label = format!("note-{id}");
+    if let Some(window) = app.get_webview_window(&label) {
+        if open {
+            let _ = window.show();
+            let _ = window.set_always_on_top(true);
+            let _ = window.set_focus();
+        } else {
+            let _ = window.close();
+        }
+        return Ok(());
+    }
+    if !open {
+        return Ok(());
+    }
+    let width = width.clamp(160.0, 640.0) + NOTE_PAD;
+    let height = height.clamp(120.0, 720.0) + NOTE_PAD;
+    let query: String = query
+        .unwrap_or_default()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '=' | '&' | '-' | '_'))
+        .collect();
+    let route = if query.is_empty() { format!("note/{id}") } else { format!("note/{id}?{query}") };
+
+    // The monitor that holds the spot (or the main window's), in physical pixels.
+    let monitors = app.available_monitors().unwrap_or_default();
+    let contains = |m: &tauri::Monitor, px: f64, py: f64| {
+        let p = m.position();
+        let z = m.size();
+        px >= p.x as f64 && py >= p.y as f64 && px < p.x as f64 + z.width as f64 && py < p.y as f64 + z.height as f64
+    };
+    let main_monitor = app
+        .get_webview_window("main")
+        .and_then(|main| main.current_monitor().ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten());
+    let monitor = match (x, y) {
+        (Some(px), Some(py)) => monitors.iter().find(|m| contains(m, px, py)).cloned().or(main_monitor),
+        _ => main_monitor,
+    };
+
+    let window = tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::App(route.into()))
+        .title("Daylight note")
+        .inner_size(width, height)
+        .min_inner_size(160.0, 120.0)
+        .resizable(true)
+        .maximizable(false)
+        .minimizable(false)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible(false)
+        .build()
+        .map_err(|error| error.to_string())?;
+
+    if let Some(monitor) = monitor {
+        let scale = monitor.scale_factor();
+        let (mx, my) = (monitor.position().x as f64, monitor.position().y as f64);
+        let (mw, mh) = (monitor.size().width as f64, monitor.size().height as f64);
+        let (w, h) = (width * scale, height * scale);
+        let pad = NOTE_PAD / 2.0 * scale;
+        let (left, top) = match (x, y) {
+            // The paper sits NOTE_PAD / 2 inside the window, so the window starts that much up and left.
+            (Some(px), Some(py)) => (px - pad, py - pad),
+            _ => {
+                let others = app.webview_windows().keys().filter(|key| key.starts_with("note-") && **key != label).count() as f64;
+                (
+                    mx + mw - w - FLOAT_MARGIN * scale,
+                    my + (FLOAT_MARGIN + MINI_HEIGHT + PLAYER_HEIGHT + 2.0 * FLOAT_GAP + others * 28.0) * scale,
+                )
+            }
+        };
+        let left = left.clamp(mx, (mx + mw - w).max(mx));
+        let top = top.clamp(my, (my + mh - h).max(my));
+        // Placed first, then sized: moving onto a screen at another scale makes Windows resize the window.
+        let _ = window.set_position(tauri::PhysicalPosition::new(left.round() as i32, top.round() as i32));
+        let _ = window.set_size(tauri::PhysicalSize::new(w.round() as u32, h.round() as u32));
+    }
+    let _ = window.show();
+    let _ = window.set_always_on_top(true);
+    let _ = window.set_focus();
+    Ok(())
 }
 
 /// Brings the main window up (from the mini timer).
@@ -470,6 +589,20 @@ async fn launcher_app_icon(target: String, size: Option<i32>) -> Result<Option<S
         .map_err(|error| error.to_string())
 }
 
+/// Screen Time counted since the last call, per app and Bangkok hour (the main window writes it to the database).
+#[tauri::command]
+async fn screen_time_drain() -> Result<Vec<screentime::Usage>, String> {
+    tauri::async_runtime::spawn_blocking(screentime::drain).await.map_err(|error| error.to_string())
+}
+
+/// Screen Time keys for Quick Access targets, so shortcuts can be ordered by use.
+#[tauri::command]
+async fn screen_time_keys(targets: Vec<String>) -> Result<Vec<Option<String>>, String> {
+    tauri::async_runtime::spawn_blocking(move || launcher::app_keys(targets))
+        .await
+        .map_err(|error| error.to_string())
+}
+
 /// A website's own icon as a data: URL, fetched from the site.
 #[tauri::command]
 async fn launcher_site_icon(url: String) -> Result<Option<String>, String> {
@@ -502,6 +635,88 @@ async fn launcher_read_image(path: String) -> Result<String, String> {
         .map_err(|error| error.to_string())?
 }
 
+/// Who is signed in to iCloud (if anyone), and whether this is the real, installed Daylight.
+#[tauri::command]
+async fn icloud_account(app: AppHandle) -> icloud::IcloudAccount {
+    let identifier = app.config().identifier.clone();
+    let apple_id = tauri::async_runtime::spawn_blocking({
+        let identifier = identifier.clone();
+        move || icloud::read_login(&identifier).map(|(apple_id, _)| apple_id)
+    })
+    .await
+    .ok()
+    .flatten();
+    icloud::IcloudAccount { apple_id, release: icloud::is_release(&identifier) }
+}
+
+/// Saves the Apple ID and app-specific password, then checks them against iCloud. A rejected sign-in is
+/// forgotten again.
+#[tauri::command]
+async fn icloud_sign_in(app: AppHandle, apple_id: String, password: String) -> Result<(), String> {
+    let identifier = app.config().identifier.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        icloud::save_login(&identifier, apple_id.trim(), password.trim())?;
+        let body = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>"#;
+        let checked = icloud::dav_request(
+            &identifier,
+            "PROPFIND".into(),
+            "https://caldav.icloud.com/".into(),
+            vec![("Depth".into(), "0".into())],
+            Some(("application/xml".into(), body.into())),
+        );
+        match checked {
+            Ok(response) if (200..300).contains(&response.status) => Ok(()),
+            Ok(response) => {
+                icloud::forget_login(&identifier);
+                Err(if response.status == 401 || response.status == 403 {
+                    "Apple didn't accept that Apple ID and app-specific password.".into()
+                } else {
+                    format!("iCloud answered {}. Try again in a moment.", response.status)
+                })
+            }
+            Err(error) => {
+                icloud::forget_login(&identifier);
+                Err(error)
+            }
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn icloud_sign_out(app: AppHandle) {
+    let identifier = app.config().identifier.clone();
+    let _ = tauri::async_runtime::spawn_blocking(move || icloud::forget_login(&identifier)).await;
+}
+
+/// One CalDAV request to iCloud, signed with the saved sign-in (see icloud::dav_request).
+#[tauri::command]
+async fn icloud_request(
+    app: AppHandle,
+    method: String,
+    url: String,
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+    content_type: Option<String>,
+) -> Result<icloud::DavResponse, String> {
+    let identifier = app.config().identifier.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let body = body.map(|body| (content_type.unwrap_or_else(|| "application/xml".into()), body));
+        icloud::dav_request(&identifier, method, url, headers, body)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// The public calendar of Thai holidays (iCalendar text).
+#[tauri::command]
+async fn holiday_feed() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(icloud::holiday_feed)
+        .await
+        .map_err(|error| error.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let context = tauri::generate_context!();
@@ -517,6 +732,7 @@ pub fn run() {
     backup_database_once(&context.config().identifier, "before-focus-notes");
     backup_database_once(&context.config().identifier, "before-focus-rebuild");
     backup_database_once(&context.config().identifier, "before-app-shortcuts");
+    backup_database_once(&context.config().identifier, "before-icloud-sync");
 
     tauri::Builder::default()
         // Must be registered first. A second launch just surfaces the running window instead of
@@ -537,6 +753,7 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            screentime::start();
             setup_tray(app)?;
             // The window starts hidden (see tauri.conf.json); show it unless this is a boot-time
             // autostart, which should stay quietly in the tray.
@@ -559,13 +776,21 @@ pub fn run() {
             focus_schedule,
             focus_mini,
             music_mini,
+            note_float,
             show_main,
             launcher_apps,
             launcher_app_icon,
             launcher_site_icon,
+            screen_time_drain,
+            screen_time_keys,
             launcher_browsers,
             launcher_open,
-            launcher_read_image
+            launcher_read_image,
+            icloud_account,
+            icloud_sign_in,
+            icloud_sign_out,
+            icloud_request,
+            holiday_feed
         ])
         .on_window_event(|window, event| {
             // Only the main window hides to the tray; the floating windows really close.

@@ -176,6 +176,26 @@ export async function setTaskDueDate(id: number, dueDate: string | null): Promis
   );
 }
 
+/**
+ * A change made to a task's event in Apple Calendar: only what the iPhone can change (title, notes, done,
+ * day and time). Priority, project and tags stay as they are; "doing" stays "doing" unless it was ticked off.
+ */
+export async function applyTaskFromCalendar(
+  id: number,
+  values: { title: string; notes: string; done: boolean; dueDate: string; dueTime: string | null },
+): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    `UPDATE tasks
+        SET title = $1, notes = $2, due_date = $3, due_time = $4,
+            status = CASE WHEN $5 = 1 THEN 'done' WHEN status = 'done' THEN 'todo' ELSE status END,
+            completed_at = CASE WHEN $5 = 1 THEN COALESCE(completed_at, ${NOW_SQL}) END,
+            updated_at = ${NOW_SQL}
+      WHERE id = $6`,
+    [values.title, values.notes, values.dueDate, values.dueTime, values.done ? 1 : 0, id],
+  );
+}
+
 export async function deleteTask(id: number): Promise<void> {
   const db = await getDb();
   await db.execute("DELETE FROM tasks WHERE id = $1", [id]);

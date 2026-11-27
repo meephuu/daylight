@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 const MONTH_VISIBLE_ENTRIES = 3;
 
 /** Lower = shown first when space runs out. */
-const IMPORTANCE: Record<ScheduleEntry["kind"], number> = { task: 0, reminder: 1, event: 2 };
+const IMPORTANCE: Record<ScheduleEntry["kind"], number> = { holiday: -1, task: 0, reminder: 1, event: 2 };
 
 interface EntryButtonProps {
   entry: ScheduleEntry;
@@ -95,7 +95,7 @@ export function DayCell({ day, cursor, mode, entries, onAdd, onEdit, onShowDay }
       <span
         className={cn(
           "flex size-8 items-center justify-center self-start rounded-full font-display text-[17px] font-semibold tracking-[-0.02em] tabular-nums",
-          isToday(day) && "bg-sky-accent text-white shadow-[0_2px_10px_-2px_var(--sky-accent)] dark:text-[#0b1033]",
+          isToday(day) && "bg-sky-accent text-[var(--sky-accent-ink)] shadow-[0_2px_10px_-2px_var(--sky-accent)]",
         )}
       >
         {mode === "week" ? format(day, "d") : day.getDate()}

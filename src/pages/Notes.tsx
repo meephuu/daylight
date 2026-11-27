@@ -30,7 +30,16 @@ interface Point {
   y: number;
 }
 
-/** True while the user is typing somewhere, so board shortcuts (Space, Escape) leave the keys alone. */
+/** The nearest ancestor that scrolls up and down, if any. */
+function scrollParent(element: HTMLElement | null): HTMLElement | null {
+  for (let node = element; node; node = node.parentElement) {
+    const overflowY = getComputedStyle(node).overflowY;
+    if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight) return node;
+  }
+  return null;
+}
+
+/** True while the user is typing somewhere, so board shortcuts (Escape) leave the keys alone. */
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.matches("input, textarea, select, [contenteditable='true']");
 }
@@ -57,6 +66,11 @@ export default function NotesPage() {
     pointerY: number;
     scrollLeft: number;
     scrollTop: number;
+    /** The page's own scroll area: the board grows to fit its notes, so up and down move the page. */
+    outer: HTMLElement | null;
+    outerTop: number;
+    /** Whether the board has actually moved; a press that never moves is a click, which clears the selection. */
+    moved: boolean;
   } | null>(null);
   const [panning, setPanning] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -65,15 +79,15 @@ export default function NotesPage() {
   // and without this the note would flash back to its old spot for one frame in between.
   const [dropped, setDropped] = useState<Record<number, { x: number; y: number }>>({});
 
-  // Box selection: drag on empty board space to select every note the box touches, then drag any
-  // selected note to move them all together.
+  // Dragging empty board space moves around the board like a map. Shift- or Ctrl-drag draws a box that
+  // selects every note it touches; drag any selected note to move them all together.
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const marqueeStart = useRef<{ origin: Point; base: Set<number> } | null>(null);
   const [marquee, setMarquee] = useState<{ from: Point; to: Point } | null>(null);
   /** How far the dragged group has moved so far; the other selected notes follow by this much. */
   const [groupDelta, setGroupDelta] = useState<Point | null>(null);
-  /** Holding Space turns a drag on the board into panning. */
-  const [spaceHeld, setSpaceHeld] = useState(false);
+  /** Shift or Ctrl held: a drag on the board draws a selection box instead of moving around. */
+  const [selectKeyHeld, setSelectKeyHeld] = useState(false);
 
   const notes = useMemo(() => notesQuery.data ?? [], [notesQuery.data]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
@@ -162,18 +176,14 @@ export default function NotesPage() {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      setSelectKeyHeld(event.shiftKey || event.ctrlKey || event.metaKey);
       if (isTyping(event.target)) return;
-      if (event.key === " ") {
-        event.preventDefault();
-        setSpaceHeld(true);
-      } else if (event.key === "Escape") {
-        setSelected(new Set());
-      }
+      if (event.key === "Escape") setSelected(new Set());
     }
     function onKeyUp(event: KeyboardEvent) {
-      if (event.key === " ") setSpaceHeld(false);
+      setSelectKeyHeld(event.shiftKey || event.ctrlKey || event.metaKey);
     }
-    const release = () => setSpaceHeld(false);
+    const release = () => setSelectKeyHeld(false);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", release);
@@ -206,8 +216,9 @@ export default function NotesPage() {
   }
 
   /**
-   * Pressing on empty board space: with Space held (or the middle button) it pans like a map; otherwise it
-   * starts a selection box. Notes and the scrollbar are unaffected.
+   * Pressing on empty board space: a plain drag (or the middle button) moves around the board like a map;
+   * with Shift or Ctrl held it draws a selection box, adding to the current selection. Notes and the
+   * scrollbar are unaffected.
    */
   function handleBoardPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     const scroll = event.currentTarget;
@@ -218,8 +229,8 @@ export default function NotesPage() {
       event.clientX - rect.left >= scroll.clientWidth || event.clientY - rect.top >= scroll.clientHeight;
     if (onScrollbar) return;
 
-    const pan = event.button === 1 || (event.button === 0 && spaceHeld);
-    if (!pan && event.button !== 0) return;
+    if (event.button !== 0 && event.button !== 1) return;
+    const pan = event.button === 1 || !(event.shiftKey || event.ctrlKey || event.metaKey);
     event.preventDefault();
     scroll.setPointerCapture(event.pointerId);
 
@@ -229,13 +240,16 @@ export default function NotesPage() {
         pointerY: event.clientY,
         scrollLeft: scroll.scrollLeft,
         scrollTop: scroll.scrollTop,
+        outer: scrollParent(scroll.parentElement),
+        outerTop: 0,
+        moved: false,
       };
+      panStart.current.outerTop = panStart.current.outer?.scrollTop ?? 0;
       setPanning(true);
       return;
     }
 
-    // Shift or Ctrl adds to the current selection; a plain press starts over (a plain click clears it).
-    const base = event.shiftKey || event.ctrlKey || event.metaKey ? new Set(selected) : new Set<number>();
+    const base = new Set(selected);
     const origin = boardPoint(event);
     marqueeStart.current = { origin, base };
     setMarquee({ from: origin, to: origin });
@@ -245,8 +259,14 @@ export default function NotesPage() {
   function handleBoardPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const start = panStart.current;
     if (start) {
-      event.currentTarget.scrollLeft = start.scrollLeft - (event.clientX - start.pointerX);
-      event.currentTarget.scrollTop = start.scrollTop - (event.clientY - start.pointerY);
+      if (!start.moved && Math.hypot(event.clientX - start.pointerX, event.clientY - start.pointerY) < 4) return;
+      start.moved = true;
+      const board = event.currentTarget;
+      board.scrollLeft = start.scrollLeft - (event.clientX - start.pointerX);
+      const wantedTop = start.scrollTop - (event.clientY - start.pointerY);
+      board.scrollTop = wantedTop;
+      // Whatever the board cannot scroll itself, the page scrolls instead.
+      if (start.outer) start.outer.scrollTop = start.outerTop + (wantedTop - board.scrollTop);
       return;
     }
     const box = marqueeStart.current;
@@ -266,6 +286,8 @@ export default function NotesPage() {
   }
 
   function handleBoardPointerEnd() {
+    // A plain click on empty board space (no drag) clears the selection.
+    if (panStart.current && !panStart.current.moved) setSelected(new Set());
     panStart.current = null;
     setPanning(false);
     marqueeStart.current = null;
@@ -359,7 +381,7 @@ export default function NotesPage() {
         onPointerUp={handleBoardPointerEnd}
         onPointerCancel={handleBoardPointerEnd}
         className={`no-scrollbar isolate min-h-0 flex-1 overflow-auto rounded-[26px] bg-foreground/[0.04] shadow-[inset_0_0_0_1px_var(--glass-rim)] dark:bg-black/[0.12] ${
-          panning ? "cursor-grabbing" : spaceHeld ? "cursor-grab" : "cursor-default"
+          panning ? "cursor-grabbing" : selectKeyHeld ? "cursor-crosshair" : "cursor-grab"
         }`}
       >
         <DndContext
@@ -406,20 +428,19 @@ export default function NotesPage() {
             )}
             {notes.length === 0 && !notesQuery.isPending && (
               <p className="pointer-events-none absolute top-10 left-10 text-sm text-muted-foreground">
-                Your board is empty. Click “New note”, double-click anywhere on the board, or paste a picture with Ctrl+V.
+                Your board is empty.
               </p>
             )}
           </div>
         </DndContext>
       </div>
 
-      <p className="px-1 text-xs text-foreground/70">
-        {searching
-          ? `${matchCount} of ${notes.length} notes match. Others are faded.`
-          : selected.size > 1
-            ? `${selected.size} notes selected. Drag any of them to move them together. Esc or a click on empty board clears the selection.`
-            : "Drag across empty board to select several notes, then drag one to move them all. Hold Space and drag (or drag with the middle button) to pan. Drag a note by its top bar to move it, the bottom-right corner to resize, and use the pin to keep a note on top. Paste a picture with Ctrl+V or use “Add picture”."}
-      </p>
+      {/* Only a status line while searching or with several notes selected; no instructions. */}
+      {(searching || selected.size > 1) && (
+        <p className="px-1 text-xs text-foreground/70">
+          {searching ? `${matchCount} of ${notes.length} notes match. Others are faded.` : `${selected.size} notes selected.`}
+        </p>
+      )}
     </div>
   );
 }

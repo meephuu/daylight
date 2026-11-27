@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
 import { Segmented } from "@/components/Segmented";
 import { useCalendarItems, useMoveCalendarItem, useOccurrenceStates } from "@/hooks/useCalendarItems";
+import { useVisibleHolidays } from "@/hooks/useIcloud";
 import { useProjects } from "@/hooks/useProjects";
 import { useSetTaskDueDate, useTasks } from "@/hooks/useTasks";
 import { stateMap } from "@/lib/calendarItems";
@@ -31,9 +32,11 @@ import {
   type CalendarMode,
 } from "@/lib/calendar";
 import { toDateString, todayString } from "@/lib/dates";
+import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import type { CalendarItem, ItemKind } from "@/lib/db/calendarItems";
 import type { Task } from "@/lib/db/tasks";
-import { entriesByDate, type EntryKind, type ScheduleEntry } from "@/lib/schedule";
+import { entriesByDate, type AddableKind, type ScheduleEntry } from "@/lib/schedule";
+import { SyncLine } from "@/components/calendar/SyncLine";
 
 export default function CalendarPage() {
   const [mode, setMode] = useState<CalendarMode>("month");
@@ -56,6 +59,7 @@ export default function CalendarPage() {
   const projectsQuery = useProjects();
   const setDueDate = useSetTaskDueDate();
   const moveItem = useMoveCalendarItem();
+  const holidays = useVisibleHolidays();
 
   const tasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data]);
   const items = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data]);
@@ -71,8 +75,8 @@ export default function CalendarPage() {
   // The Day view also needs the rest of its week, for the strip that moves between days.
   const entryDays = useMemo(() => (mode === "day" ? weekOf(cursor) : days), [mode, cursor, days]);
   const entries = useMemo(
-    () => entriesByDate(entryDays.map(toDateString), tasks, items, states, projectColors),
-    [entryDays, tasks, items, states, projectColors],
+    () => entriesByDate(entryDays.map(toDateString), tasks, items, states, projectColors, holidays),
+    [entryDays, tasks, items, states, projectColors, holidays],
   );
 
   // A small movement threshold keeps plain clicks on a chip from starting a drag.
@@ -89,10 +93,15 @@ export default function CalendarPage() {
     const newDate = String(event.over.id);
     if (newDate === entry.date) return;
     if (entry.task) setDueDate.mutate({ id: entry.task.id, dueDate: newDate });
-    else if (entry.occurrence) moveItem.mutate({ id: entry.occurrence.item.id, startDate: newDate });
+    else if (entry.occurrence) {
+      // Dragged from a later day of a multi-day item: the whole item moves by the same number of days.
+      const shift = differenceInCalendarDays(parseISO(newDate), parseISO(entry.date));
+      const startDate = format(addDays(parseISO(entry.occurrence.instanceDate), shift), "yyyy-MM-dd");
+      moveItem.mutate({ id: entry.occurrence.item.id, startDate });
+    }
   }
 
-  function handleChoose(kind: EntryKind, date: string) {
+  function handleChoose(kind: AddableKind, date: string) {
     setChooserDate(null);
     if (kind === "task") setTaskForm({ task: null, dueDate: date });
     else setItemForm({ item: null, kind, date });
@@ -101,8 +110,8 @@ export default function CalendarPage() {
   function handleEdit(entry: ScheduleEntry) {
     if (entry.task) setTaskForm({ task: entry.task, dueDate: null });
     else if (entry.occurrence) {
-      const { item, date } = entry.occurrence;
-      setItemForm({ item, kind: item.kind, date: item.startDate, occurrenceDate: date });
+      const { item, instanceDate } = entry.occurrence;
+      setItemForm({ item, kind: item.kind, date: item.startDate, occurrenceDate: instanceDate });
     }
   }
 
@@ -111,7 +120,7 @@ export default function CalendarPage() {
     const keys = days.filter((day) => mode !== "month" || day.getMonth() === cursor.getMonth()).map(toDateString);
     return keys.flatMap((key) => entries.get(key) ?? []);
   }, [days, entries, mode, cursor]);
-  const visibleCount = inRange.length;
+  const visibleCount = inRange.filter((entry) => entry.kind !== "holiday").length;
   const openTasks = inRange.filter((entry) => entry.kind === "task" && !entry.done).length;
 
   /** "+N more" in a busy month cell opens that day in full. */
@@ -203,10 +212,7 @@ export default function CalendarPage() {
         </DragOverlay>
       </DndContext>
 
-      <p className="px-1 text-xs text-foreground/70">
-        Click a day to add a task, event or reminder. Click anything to edit it, or drag a task or one-off item to
-        another day. Repeating items change through their edit dialog. Tasks without a due date are not shown here.
-      </p>
+      <SyncLine />
 
       <AddToCalendarDialog date={chooserDate} onChoose={handleChoose} onClose={() => setChooserDate(null)} />
 

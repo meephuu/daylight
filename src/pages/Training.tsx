@@ -261,12 +261,6 @@ export default function TrainingPage() {
         </DragOverlay>
       </DndContext>
 
-      <p className="px-1 text-xs text-foreground/70">
-        This is your repeating weekly plan: drag a workout to another day to move it, click it to edit its exercises,
-        and tick it off each week. A change applies from the week you are viewing onward; earlier weeks keep the
-        plan they had.
-      </p>
-
       {!empty && (
         <Card>
           <CardHeader>

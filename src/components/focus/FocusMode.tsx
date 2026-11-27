@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CloudRain, Pause, PictureInPicture2, Play, SkipForward, Square, X } from "lucide-react";
+import { CloudRain, Minus, Pause, PictureInPicture2, Play, Plus, SkipForward, Square, X } from "lucide-react";
 import { CelebrationRings, Clock, Ring, useNow } from "@/components/focus/FocusStage";
 import { useWeather } from "@/lib/ambient";
 import { formatClock, isCelebrating, PHASE_LABELS, remainingAt, useFocusTimer } from "@/lib/focus";
@@ -15,6 +15,10 @@ const reducedMotion = () => document.documentElement.dataset.motion === "reduce"
 
 const TOP_BUTTON =
   "grid size-10 place-items-center rounded-full text-foreground/70 outline-none transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50";
+
+/** Stop, -5, +5 and skip beside the big play button, always there (as on the Focus page's timer pane). */
+const SIDE_BUTTON =
+  "grid size-12 shrink-0 place-items-center rounded-full text-foreground/75 outline-none transition-[color,background-color,scale] duration-150 hover:bg-foreground/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95";
 
 const RAIN_KEY = "focusRain";
 function readRainPref(): boolean {
@@ -34,7 +38,7 @@ function delta(from: DOMRect, to: DOMRect): string {
 
 /**
  * Focus mode: while a run is under way the whole window steps back (darker, softly blurred) and the
- * timer alone fills it: the ring, the time and play / pause. Stop and skip only come up while paused.
+ * timer alone fills it: the ring, the time and the controls (stop, -5, play / pause, +5, skip).
  * The ring grows out of its place on the page as focus mode opens and shrinks back into it when the run
  * ends or is stopped; each changing digit rolls into place and a slow glow breathes behind the ring
  * while it runs. Always dark ink on the darkened sky (the `dark` class), whatever the theme.
@@ -267,38 +271,34 @@ export function FocusMode({ active, onClosed }: { active: boolean; onClosed: () 
           </div>
         </div>
 
-        <div ref={controlsRef} className={cn("flex h-20 items-center gap-4 transition-opacity duration-300", celebrating && "pointer-events-none opacity-0")}>
-          {paused && (
-            <button
-              type="button"
-              onClick={timer.stop}
-              aria-label="Stop and reset"
-              title="Stop and reset"
-              className="fade-in grid size-12 place-items-center rounded-full text-foreground/75 outline-none transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <Square className="size-4" fill="currentColor" />
-            </button>
-          )}
+        <div ref={controlsRef} className={cn("flex h-20 items-center gap-2 transition-opacity duration-300", celebrating && "pointer-events-none opacity-0")}>
+          <button type="button" onClick={timer.stop} aria-label="Stop and reset" title="Stop and reset" className={SIDE_BUTTON}>
+            <Square className="size-4" fill="currentColor" />
+          </button>
+          <button type="button" onClick={() => timer.adjust(-5 * 60_000)} aria-label="5 minutes less" title="5 minutes less" className={SIDE_BUTTON}>
+            <Minus className="size-5" />
+          </button>
           <button
             type="button"
             onClick={timer.toggle}
             aria-label={running ? "Pause" : "Resume"}
             title={running ? "Pause" : "Resume"}
-            className="grid size-20 place-items-center rounded-full bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_10px_28px_-10px_rgb(0_0_0/0.6)] outline-none transition-transform duration-150 hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95"
+            className="mx-2 grid size-20 place-items-center rounded-full bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_10px_28px_-10px_rgb(0_0_0/0.6)] outline-none transition-transform duration-150 hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95"
           >
             {running ? <Pause className="size-7" fill="currentColor" /> : <Play className="ml-1 size-7" fill="currentColor" />}
           </button>
-          {paused && (
-            <button
-              type="button"
-              onClick={timer.skip}
-              aria-label={timer.phase === "break" ? "Skip the break" : "Skip to the break"}
-              title={timer.phase === "break" ? "Skip the break" : "Skip to the break"}
-              className="fade-in grid size-12 place-items-center rounded-full text-foreground/75 outline-none transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <SkipForward className="size-[18px]" fill="currentColor" />
-            </button>
-          )}
+          <button type="button" onClick={() => timer.adjust(5 * 60_000)} aria-label="5 minutes more" title="5 minutes more" className={SIDE_BUTTON}>
+            <Plus className="size-5" />
+          </button>
+          <button
+            type="button"
+            onClick={timer.skip}
+            aria-label={timer.phase === "break" ? "Skip the break" : "Skip to the break"}
+            title={timer.phase === "break" ? "Skip the break" : "Skip to the break"}
+            className={SIDE_BUTTON}
+          >
+            <SkipForward className="size-[18px]" fill="currentColor" />
+          </button>
         </div>
       </div>
       </div>

@@ -108,6 +108,13 @@ export function sortShortcuts(shortcuts: AppShortcut[]): AppShortcut[] {
   return [...shortcuts].sort((a, b) => collator.compare(a.name, b.name) || a.id - b.id);
 }
 
+/** Most used first (Screen Time seconds by shortcut id); the rest, and ties, A-Z. */
+export function sortShortcutsByUse(shortcuts: AppShortcut[], seconds: Map<number, number>): AppShortcut[] {
+  return [...shortcuts].sort(
+    (a, b) => (seconds.get(b.id) ?? 0) - (seconds.get(a.id) ?? 0) || collator.compare(a.name, b.name) || a.id - b.id,
+  );
+}
+
 /** Case-insensitive match on the name. */
 export function filterShortcuts(shortcuts: AppShortcut[], query: string): AppShortcut[] {
   const wanted = query.trim().toLocaleLowerCase();

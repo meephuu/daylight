@@ -71,7 +71,7 @@ export function WeekStrip({ report, today, workouts, workoutLogs, expenses, cate
                 <span
                   className={cn(
                     "flex size-10 items-center justify-center rounded-full font-display text-[24px] font-semibold tracking-[-0.03em] tabular-nums",
-                    isToday && "bg-sky-accent text-white dark:text-[#0b1033]",
+                    isToday && "bg-sky-accent text-[var(--sky-accent-ink)]",
                   )}
                 >
                   {format(parsed, "d")}

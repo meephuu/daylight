@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { format, isSameDay, isToday as isTodayDate } from "date-fns";
-import { Bell, Timer } from "lucide-react";
+import { Bell, Flag, Timer } from "lucide-react";
 import { useFocusSessionsOn } from "@/hooks/useFocus";
 import { useProjects } from "@/hooks/useProjects";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -83,11 +83,12 @@ export function DayView({ day, entriesByDate, onPickDay, onAdd, onEdit }: DayVie
   function toggle(entry: ScheduleEntry) {
     if (entry.task) setTaskStatus.mutate({ id: entry.task.id, status: entry.done ? "todo" : "done" });
     else if (entry.occurrence && entry.kind === "reminder") {
-      setOccurrenceState.mutate({ itemId: entry.occurrence.item.id, date: entry.date, state: entry.done ? null : "done" });
+      setOccurrenceState.mutate({ itemId: entry.occurrence.item.id, date: entry.occurrence.instanceDate, state: entry.done ? null : "done" });
     }
   }
 
-  const untimed = entries.filter((entry) => entry.startTime === null);
+  const holidays = entries.filter((entry) => entry.kind === "holiday");
+  const untimed = entries.filter((entry) => entry.startTime === null && entry.kind !== "holiday");
   const checkable = (entry: ScheduleEntry) => entry.kind === "task" || entry.kind === "reminder";
   const open = entries.filter((entry) => checkable(entry) && !entry.done).length;
   const done = entries.filter((entry) => checkable(entry) && entry.done).length;
@@ -112,6 +113,20 @@ export function DayView({ day, entriesByDate, onPickDay, onAdd, onEdit }: DayVie
     <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_280px]">
       {/* ---------------------------------------------------------------- the day */}
       <section className="pane flex min-w-0 flex-col overflow-hidden" aria-label={`Schedule for ${format(day, "EEEE, MMMM d")}`}>
+        {holidays.length > 0 && (
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-foreground/10 px-5 py-2.5 pl-[76px] text-sm">
+            {holidays.map((entry) => (
+              <span
+                key={entry.key}
+                className={cn("flex items-center gap-1.5", entry.holiday?.kind === "public" ? "font-medium" : "text-muted-foreground")}
+              >
+                {entry.holiday?.kind === "public" && <Flag className="size-3.5" aria-hidden="true" />}
+                {entry.title}
+                {entry.holiday?.kind !== "public" && <span className="sr-only"> (observance)</span>}
+              </span>
+            ))}
+          </p>
+        )}
         {untimed.length > 0 && (
           <div className="flex items-start gap-3 border-b border-foreground/10 px-5 py-3">
             <span className="w-[44px] shrink-0 pt-1.5 text-right text-[11px] text-muted-foreground">All day</span>
@@ -238,7 +253,7 @@ export function DayView({ day, entriesByDate, onPickDay, onAdd, onEdit }: DayVie
             {showNow && (
               <div className="pointer-events-none absolute right-0 left-0 z-10 flex items-center" style={{ top: top(now) - 9 }}>
                 <span className="w-[52px] shrink-0 text-right">
-                  <span className="rounded-full bg-sky-accent px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums shadow-[0_2px_8px_-2px_var(--sky-accent)] dark:text-[#0b1033]">
+                  <span className="rounded-full bg-sky-accent px-1.5 py-0.5 text-[11px] font-semibold text-[var(--sky-accent-ink)] tabular-nums shadow-[0_2px_8px_-2px_var(--sky-accent)]">
                     {minutesToTime(now)}
                   </span>
                 </span>
@@ -248,8 +263,8 @@ export function DayView({ day, entriesByDate, onPickDay, onAdd, onEdit }: DayVie
           </div>
         </div>
 
-        {entries.length === 0 && (
-          <p className="-mt-2 px-6 pb-5 text-sm text-muted-foreground">Nothing planned. Click anywhere on the day to add something.</p>
+        {entries.length === holidays.length && (
+          <p className="-mt-2 px-6 pb-5 text-sm text-muted-foreground">Nothing planned.</p>
         )}
       </section>
 
@@ -278,7 +293,7 @@ export function DayView({ day, entriesByDate, onPickDay, onAdd, onEdit }: DayVie
                   <span className="text-[11px] text-muted-foreground">{format(other, "EEEEE")}</span>
                   <span className={cn("font-display text-[17px] font-semibold tabular-nums", today && "text-sky-accent")}>{other.getDate()}</span>
                   <span className="flex h-1.5 gap-0.5" aria-hidden="true">
-                    {otherEntries.slice(0, 3).map((entry) => (
+                    {otherEntries.filter((entry) => entry.kind !== "holiday").slice(0, 3).map((entry) => (
                       <span key={entry.key} className="size-1.5 rounded-full" style={{ backgroundColor: entry.color }} />
                     ))}
                   </span>
@@ -309,11 +324,11 @@ export function DayView({ day, entriesByDate, onPickDay, onAdd, onEdit }: DayVie
             </div>
           </dl>
 
-          {entries.length === 0 ? (
+          {entries.length === holidays.length ? (
             <p className="text-sm text-muted-foreground">A clear day.</p>
           ) : (
             <ol className="-mx-2 flex flex-col">
-              {entries.map((entry) => (
+              {entries.filter((entry) => entry.kind !== "holiday").map((entry) => (
                 <li key={entry.key} className="flex min-h-9 items-center gap-2.5 rounded-xl px-2 hover:bg-foreground/[0.05]">
                   {checkable(entry) ? (
                     <Checkbox

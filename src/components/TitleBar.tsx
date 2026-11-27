@@ -129,7 +129,7 @@ export function TitleBar({ section }: TitleBarProps) {
     "inline-flex h-full w-11 items-center justify-center text-foreground/70 outline-none transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:bg-foreground/10 focus-visible:text-foreground";
 
   return (
-    <header {...drag} className="relative z-40 grid h-10 shrink-0 grid-cols-[1fr_auto_1fr] items-center select-none">
+    <header {...drag} data-idle-hide className="relative z-40 grid h-10 shrink-0 grid-cols-[1fr_auto_1fr] items-center select-none">
       <div {...drag} className="flex min-w-0 items-center pl-5 text-xs">
         <span {...drag} className="truncate font-semibold text-foreground/85">
           {section ?? "Daylight"}

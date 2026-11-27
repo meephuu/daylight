@@ -41,7 +41,7 @@ function Mark({ added }: { added: boolean }) {
       className={cn(
         "grid size-[18px] place-items-center rounded-full transition-[background-color,box-shadow,color] duration-200",
         added
-          ? "bg-sky-accent text-white shadow-[0_2px_8px_-2px_var(--sky-accent)] dark:text-[#0b1033]"
+          ? "bg-sky-accent text-[var(--sky-accent-ink)] shadow-[0_2px_8px_-2px_var(--sky-accent)]"
           : "ring-[1.5px] ring-current ring-inset",
       )}
     >

@@ -128,7 +128,7 @@ export function ProjectsPanel({ projects, selectedId, onSelect }: ProjectsPanelP
       </ul>
 
       {projects.length === 0 && (
-        <p className="px-3 text-xs text-muted-foreground">No projects yet. Click + to create one.</p>
+        <p className="px-3 text-xs text-muted-foreground">No projects yet.</p>
       )}
       {archivedCount > 0 && (
         <Button variant="ghost" size="sm" onClick={() => setShowArchived((value) => !value)}>

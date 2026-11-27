@@ -28,9 +28,10 @@ const BROWSERS: [(&str, &str); 4] = [
 mod imp {
     use super::{InstalledApp, BROWSERS};
     use base64::Engine;
-    use std::sync::{mpsc, OnceLock};
-    use std::time::Duration;
-    use windows::core::{w, HSTRING, PCWSTR};
+    use std::collections::HashMap;
+    use std::sync::{mpsc, Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+    use windows::core::{w, GUID, HSTRING, PCWSTR};
     use windows::Foundation::Uri;
     use windows::Storage::Streams::DataReader;
     use windows::Web::Http::HttpClient;
@@ -44,10 +45,12 @@ mod imp {
     use windows::Win32::System::Registry::{RegGetValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
     use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
     use windows::Win32::UI::Shell::{
-        IEnumShellItems, IShellItem, IShellItemImageFactory, SHCreateItemFromParsingName, SHGetKnownFolderItem,
+        IEnumShellItems, IShellItem, IShellItem2, IShellItemImageFactory, SHCreateItemFromParsingName, SHGetKnownFolderItem,
+        SHGetKnownFolderPath,
         ShellExecuteW, BHID_EnumItems, FOLDERID_AppsFolder, KF_FLAG_DEFAULT, SIGDN, SIGDN_NORMALDISPLAY,
         SIGDN_PARENTRELATIVEPARSING, SIIGBF_ICONONLY,
     };
+    use windows::Win32::Storage::EnhancedStorage::{PKEY_FileDescription, PKEY_Link_TargetParsingPath};
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
     const APPS_FOLDER: &str = "shell:AppsFolder\\";
@@ -83,6 +86,140 @@ mod imp {
             }))
             .map_err(|_| "The shell helper stopped.".to_string())?;
         done_rx.recv().map_err(|_| "The shell helper stopped.".to_string())
+    }
+
+    /// Screen Time's name for an app: what the key of an .exe or a Store app is (see screentime.rs).
+    fn exe_key(path: &str) -> Option<String> {
+        let path = path.trim().trim_matches('"').to_lowercase();
+        path.ends_with(".exe").then_some(path)
+    }
+
+    /// Where a shortcut (or a Start menu entry) points, read from the shell: "System.Link.TargetParsingPath".
+    unsafe fn link_target(parsing: &str) -> Option<String> {
+        unsafe {
+            let item: IShellItem2 = SHCreateItemFromParsingName(&HSTRING::from(parsing), None::<&IBindCtx>).ok()?;
+            let raw = item.GetString(&PKEY_Link_TargetParsingPath).ok()?;
+            let text = raw.to_string().ok();
+            CoTaskMemFree(Some(raw.0 as *const _));
+            text.filter(|t| !t.trim().is_empty())
+        }
+    }
+
+    /// "{known-folder-guid}\rest" (how the Start menu names many desktop programs) -> a real path.
+    unsafe fn known_folder_path(id: &str) -> Option<String> {
+        unsafe {
+            let close = id.find('}')?;
+            let guid = GUID::try_from(&id[1..close]).ok()?;
+            let raw = SHGetKnownFolderPath(&guid, KF_FLAG_DEFAULT, None).ok()?;
+            let base = raw.to_string().ok();
+            CoTaskMemFree(Some(raw.0 as *const _));
+            Some(format!("{}{}", base?, &id[close + 1..]))
+        }
+    }
+
+    /// The Screen Time key of a Quick Access target (`shell:AppsFolder\<id>`, an .exe or a .lnk), if any.
+    unsafe fn resolve_key(target: &str) -> Option<String> {
+        unsafe {
+            let target = target.trim();
+            let lower = target.to_lowercase();
+            if lower.starts_with(&APPS_FOLDER.to_lowercase()) {
+                let id = &target[APPS_FOLDER.len()..];
+                if id.contains('!') {
+                    return Some(format!("aumid:{}", id.to_lowercase()));
+                }
+                if let Some(key) = link_target(target).and_then(|path| exe_key(&path)) {
+                    return Some(key);
+                }
+                if id.starts_with('{') {
+                    if let Some(key) = known_folder_path(id).and_then(|path| exe_key(&path)) {
+                        return Some(key);
+                    }
+                }
+                return exe_key(id);
+            }
+            if lower.ends_with(".lnk") {
+                return link_target(target).and_then(|path| exe_key(&path));
+            }
+            exe_key(target)
+        }
+    }
+
+    /// Screen Time keys for Quick Access targets, in order (None where it cannot tell).
+    pub fn app_keys(targets: Vec<String>) -> Vec<Option<String>> {
+        let count = targets.len();
+        on_shell_thread(move || targets.iter().map(|target| unsafe { resolve_key(target) }).collect())
+            .unwrap_or_else(|_| vec![None; count])
+    }
+
+    /// Start menu names by Screen Time key, read once an hour.
+    fn start_menu_names() -> HashMap<String, String> {
+        static CACHE: OnceLock<Mutex<Option<(Instant, HashMap<String, String>)>>> = OnceLock::new();
+        let cache = CACHE.get_or_init(|| Mutex::new(None));
+        if let Ok(guard) = cache.lock() {
+            if let Some((at, names)) = guard.as_ref() {
+                if at.elapsed() < Duration::from_secs(3600) {
+                    return names.clone();
+                }
+            }
+        }
+        let mut names = HashMap::new();
+        for app in list_apps().unwrap_or_default() {
+            if let Some(key) = unsafe { resolve_key(&app.target) } {
+                names.entry(key).or_insert(app.name);
+            }
+        }
+        if let Ok(mut guard) = cache.lock() {
+            *guard = Some((Instant::now(), names.clone()));
+        }
+        names
+    }
+
+    /// A program's own description ("Google Chrome"), read by the shell from the .exe.
+    unsafe fn file_description(path: &str) -> Option<String> {
+        unsafe {
+            let item: IShellItem2 = SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>).ok()?;
+            let raw = item.GetString(&PKEY_FileDescription).ok()?;
+            let text = raw.to_string().ok();
+            CoTaskMemFree(Some(raw.0 as *const _));
+            text.map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
+        }
+    }
+
+    /// Names for Screen Time apps given as (key, target): the Start menu's name, else the program's own
+    /// description (or a Store app's display name), else the file name.
+    pub fn app_names(apps: Vec<(String, String)>) -> Vec<String> {
+        let fallback: Vec<String> = apps.iter().map(|(_, target)| file_stem(target)).collect();
+        on_shell_thread(move || {
+            let start_menu = start_menu_names();
+            apps.iter()
+                .map(|(key, target)| {
+                    if let Some(name) = start_menu.get(key) {
+                        return name.clone();
+                    }
+                    if target.to_lowercase().starts_with(&APPS_FOLDER.to_lowercase()) {
+                        let item: Option<IShellItem> =
+                            unsafe { SHCreateItemFromParsingName(&HSTRING::from(target.as_str()), None::<&IBindCtx>).ok() };
+                        if let Some(name) = item.and_then(|item| display_name(&item, SIGDN_NORMALDISPLAY)) {
+                            return name;
+                        }
+                    } else if let Some(name) = unsafe { file_description(target) } {
+                        return name;
+                    }
+                    file_stem(target)
+                })
+                .collect()
+        })
+        .unwrap_or(fallback)
+    }
+
+    fn file_stem(target: &str) -> String {
+        let name = target.rsplit(['\\', '/']).next().unwrap_or(target);
+        let name = name.strip_suffix(".exe").or_else(|| name.strip_suffix(".EXE")).unwrap_or(name);
+        let mut chars = name.chars();
+        match chars.next() {
+            Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+            None => target.to_string(),
+        }
     }
 
     fn display_name(item: &IShellItem, kind: SIGDN) -> Option<String> {
@@ -456,7 +593,7 @@ mod imp {
 }
 
 #[cfg(windows)]
-pub use imp::{app_icon, installed_apps, installed_browsers, open, read_image, site_icon};
+pub use imp::{app_icon, app_keys, app_names, installed_apps, installed_browsers, open, read_image, site_icon};
 
 #[cfg(not(windows))]
 mod fallback {
@@ -479,7 +616,13 @@ mod fallback {
     pub fn read_image(_path: String) -> Result<String, String> {
         Err("Only supported on Windows.".into())
     }
+    pub fn app_keys(targets: Vec<String>) -> Vec<Option<String>> {
+        vec![None; targets.len()]
+    }
+    pub fn app_names(apps: Vec<(String, String)>) -> Vec<String> {
+        apps.into_iter().map(|(key, _)| key).collect()
+    }
 }
 
 #[cfg(not(windows))]
-pub use fallback::{app_icon, installed_apps, installed_browsers, open, read_image, site_icon};
+pub use fallback::{app_icon, app_keys, app_names, installed_apps, installed_browsers, open, read_image, site_icon};

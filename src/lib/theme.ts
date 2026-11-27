@@ -2,27 +2,39 @@ import { create } from "zustand";
 import { isReducedMotion } from "@/lib/motion";
 
 /**
- * "black" is the dark theme on a plain, still black background (like Daylight 1.0): no sky, no sun,
- * no stars. It sets both the `dark` and `black` classes, so every dark style applies and `.black`
- * only overrides the colours.
+ * The themes (owner's choice, 2026-11-27), both dark; Sky is the default:
+ * - "dark" is a plain black window with neutral glass and one fixed orange accent: no sky, no sun, no
+ *   stars. It sets the `dark` and `plain` classes.
+ * - "sky" is the live sky over Bangkok behind dark glass. It sets `dark` only.
+ * Every dark style (Tailwind's `dark:`) applies to both; `.dark.plain` only swaps the colours.
+ * There is no light theme any more (tried and dropped by the owner), so no "follow Windows" either.
  */
-export type Theme = "system" | "light" | "dark" | "black";
+export type Theme = "dark" | "sky";
 
-const STORAGE_KEY = "theme";
+const STORAGE_KEY = "theme-v2";
+/** Before 2026-11-27 "dark" meant the sky and "black" the plain dark window. */
+const OLD_STORAGE_KEY = "theme";
+const FROM_OLD: Record<string, Theme> = { dark: "sky", black: "dark" };
 
 function readStoredTheme(): Theme {
   const value = localStorage.getItem(STORAGE_KEY);
-  return value === "light" || value === "dark" || value === "black" ? value : "system";
+  if (value === "dark" || value === "sky") return value;
+  // First start since the rename: carry the old choice over. Nothing saved (or a saved Light / System,
+  // both gone): the default, Sky.
+  const migrated = (value ? undefined : FROM_OLD[localStorage.getItem(OLD_STORAGE_KEY) ?? ""]) ?? "sky";
+  localStorage.setItem(STORAGE_KEY, migrated);
+  return migrated;
+}
+
+/** True when the theme shows the live sky (only "sky" does). */
+export function isSkyTheme(theme: Theme): boolean {
+  return theme === "sky";
 }
 
 export function applyTheme(theme: Theme): void {
-  const dark =
-    theme === "dark" ||
-    theme === "black" ||
-    (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   const root = document.documentElement;
-  root.classList.toggle("dark", dark);
-  root.classList.toggle("black", theme === "black");
+  root.classList.add("dark");
+  root.classList.toggle("plain", !isSkyTheme(theme));
 }
 
 interface ThemeState {
@@ -52,10 +64,7 @@ if (import.meta.env.DEV) {
   };
 }
 
-/** Apply the saved theme and follow OS changes while set to "system". */
+/** Apply the saved theme. */
 export function initTheme(): void {
   applyTheme(useTheme.getState().theme);
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-    if (useTheme.getState().theme === "system") applyTheme("system");
-  });
 }

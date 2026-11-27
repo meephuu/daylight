@@ -42,6 +42,7 @@ src/hooks/        TanStack Query hooks, one per domain (useTasks, useExpenses, .
 src/lib/db/       SQL access per table (getDb() in client.ts), zod schemas and types
 src/lib/          pure logic and helpers (sky.ts, bangkok.ts, review.ts, recurring.ts, ...)
 src-tauri/        Rust shell: tray (incl. Focus start/pause/skip), single instance, autostart, migrations registry, the Focus timer's alarm + notification (focus_schedule), tray tooltip (focus_tray) and the always-on-top mini timer window (focus_mini, label "mini", route /mini); src/media.rs reads and controls Spotify via Windows media controls and its mixer volume (commands now_playing, media_control, spotify_volume, set_spotify_volume, spotify_auth_wait); src/launcher.rs serves the App page's Quick Access: the installed apps from the shell's AppsFolder, their icons as PNG data URLs, website icons fetched from the site itself (WinRT HttpClient), installed browsers (App Paths) and opening shortcuts (commands launcher_apps, launcher_app_icon, launcher_site_icon, launcher_browsers, launcher_open, launcher_read_image)
+src/lib/icloud/   Apple Calendar sync: caldav.ts (CalDAV requests + XML), mapping.ts (iCloud event files <-> items/tasks, edits patch the file in place), sync.ts (pull/push orchestrator, status store); src/lib/ical.ts + rrule.ts are the .ics/RRULE helpers; src/lib/holidays.ts the Thai holiday feed; IcloudSyncService (hooks/useIcloud.ts, mounted in Layout) syncs at start, every 5 min and after edits; src-tauri/src/icloud.rs signs CalDAV requests (password only in Windows Credential Manager, only sent to *.icloud.com; commands icloud_account, icloud_sign_in, icloud_sign_out, icloud_request, holiday_feed). Dev builds only write to the "Daylight Dev"/"Daylight Dev Tasks" calendars.
 src-tauri/migrations/  numbered SQLite migrations
 ```
 
@@ -62,7 +63,7 @@ App behaviour: custom title bar (no native decorations), min window 900x600, def
 
 ## Design rules (summary; full detail in DESIGN.md)
 
-- Dark mode is the primary theme; light mode must still work. Check both.
+- Two themes, both dark (`lib/theme.ts`): Dark (`.dark.plain`, plain black with the orange `#ff7100` accent) and Sky (`.dark`, the live sky). No light theme (the owner dropped it); `:root`'s light tokens are an unused base. Check both.
 - Panels are glass slabs (`.pane`, `glass-strong` for menus/dialogs, `glass-well` for recessed areas). **Never nest slab inside slab.** Depth comes from glass, not heavy shadows.
 - Radii: pane 26px, dialog 28px, row 16px, input 14px; anything that can be a pill is a pill.
 - Sky colours come from CSS variables written by `SkyBackground` (`--sky-*`); `sky-accent` is the single moving accent, used for small details only.

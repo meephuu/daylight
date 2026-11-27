@@ -1,9 +1,9 @@
 import { format, parseISO } from "date-fns";
 import { Bell, CalendarClock, CheckSquare, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { EntryKind } from "@/lib/schedule";
+import type { AddableKind } from "@/lib/schedule";
 
-const CHOICES: { kind: EntryKind; label: string; hint: string; icon: LucideIcon }[] = [
+const CHOICES: { kind: AddableKind; label: string; hint: string; icon: LucideIcon }[] = [
   { kind: "task", label: "Task", hint: "Something to get done by this day", icon: CheckSquare },
   { kind: "event", label: "Event", hint: "A class, meeting or subscription; can repeat", icon: CalendarClock },
   { kind: "reminder", label: "Reminder", hint: "Don't forget something; can repeat", icon: Bell },
@@ -12,7 +12,7 @@ const CHOICES: { kind: EntryKind; label: string; hint: string; icon: LucideIcon 
 interface AddToCalendarDialogProps {
   /** The day being added to ("YYYY-MM-DD"); the dialog is open while this is set. */
   date: string | null;
-  onChoose: (kind: EntryKind, date: string) => void;
+  onChoose: (kind: AddableKind, date: string) => void;
   onClose: () => void;
 }
 

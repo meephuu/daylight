@@ -6,25 +6,32 @@ import { StarField } from "@/components/ambient/StarField";
 import { useAmbientMinutes, useAmbientPrefs, useWeather } from "@/lib/ambient";
 import { skyAt, sunTimes, type SkyColors } from "@/lib/sky";
 
-import { useTheme } from "@/lib/theme";
+import { markSkyLive } from "@/lib/miniTimer";
+import { isSkyTheme, useTheme } from "@/lib/theme";
 import { useAudioPulse } from "@/lib/audioPulse";
 import { cn } from "@/lib/utils";
 
+/** The plain themes' one accent (owner's choice, 2026-11-27). */
+const PLAIN_ACCENT = "#ff7100";
+
 /**
- * The Black theme's sky: Daylight 1.0's plain black window, with one fixed accent: no time-of-day
- * glow and no stars.
+ * The Dark theme's sky: a still black window with its accent (the orange, or the Sky theme's at night):
+ * no time-of-day glow and no stars. The white branch is the dropped Light theme's.
  */
-const BLACK_SKY: SkyColors & { stars: number } = {
-  top: "#0a0a0a",
-  mid: "#0a0a0a",
-  bottom: "#0a0a0a",
-  glow: "#000000",
-  glowX: 50,
-  glowY: 50,
-  glowOpacity: 0,
-  accent: "#7aa2ff",
-  stars: 0,
-};
+function plainSky(dark: boolean, accent: string): SkyColors & { stars: number } {
+  const fill = dark ? "#000000" : "#f9f9f9";
+  return {
+    top: fill,
+    mid: fill,
+    bottom: fill,
+    glow: fill,
+    glowX: 50,
+    glowY: 50,
+    glowOpacity: 0,
+    accent,
+    stars: 0,
+  };
+}
 
 /** True while the dark theme is applied (lib/theme.ts toggles the class on <html>). */
 export function useIsDark(): boolean {
@@ -59,8 +66,13 @@ export function SkyBackground() {
   const minutes = useAmbientMinutes();
   const dark = useIsDark();
   const sun = useSunTimes();
-  const black = useTheme((state) => state.theme === "black");
-  const sky = black ? BLACK_SKY : skyAt(minutes, dark, sun);
+  // Dark is a plain window; only the Sky theme shows the hour's sky.
+  const plain = useTheme((state) => !isSkyTheme(state.theme));
+  const hourSky = skyAt(minutes, true, sun);
+  // At night (the Sky theme's Evening and Night phases) Dark wears the Sky theme's accent, the same
+  // purple moving the same way (owner's request), and the orange again from First light.
+  const night = hourSky.phase === "Evening" || hourSky.phase === "Night";
+  const sky = plain ? plainSky(dark, night ? hourSky.accent : PLAIN_ACCENT) : hourSky;
   const nightStars = useAmbientPrefs((state) => state.nightStars);
   const rain = useWeather((state) => state.rain);
   // Music page option: while a song plays, its cover's colour becomes the sky's accent and sun.
@@ -71,8 +83,8 @@ export function SkyBackground() {
   // On the Music page the colour is poured strongly over the left half of the window, behind the
   // turntable, and dissolves into the hour's sky (see .album-wash).
   const onMusic = useLocation().pathname.startsWith("/music");
-  // The Black theme pours it from the top of the window instead, on every page.
-  const fromTop = black;
+  // The plain themes pour it from the top of the window instead, on every page.
+  const fromTop = plain;
   const wash = cover ? accentFromCover(cover, dark, { lightness: dark ? 32 : 60, minSaturation: 72 }) : null;
   const washShown = !!wash && (fromTop || onMusic);
   // "Pulse with the music": a brighter copy of the wash that swells with each beat (see lib/audioPulse.ts).
@@ -92,13 +104,17 @@ export function SkyBackground() {
     style.setProperty("--sky-bottom", sky.bottom);
     style.setProperty("--sky-glow", glow);
     style.setProperty("--sky-accent", accent);
-  }, [sky.top, sky.mid, sky.bottom, glow, accent]);
+    // Text on an accent fill: near-black on the dark themes' light accents and on the plain orange; white
+    // on a light theme's album colours, which are mid-tones (accentFromCover, 42% lightness).
+    style.setProperty("--sky-accent-ink", dark ? "#0b1033" : cover ? "#ffffff" : "#000000");
+    markSkyLive();
+  }, [sky.top, sky.mid, sky.bottom, glow, accent, dark, cover]);
 
 
   return (
-    <div aria-hidden="true" className="sky pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      {/* The Black theme stays plain black: no sun or time-of-day glow behind the glass. */}
-      {!black && (
+    <div aria-hidden="true" className="sky sky-root pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+      {/* The plain themes stay plain: no sun or time-of-day glow behind the glass. */}
+      {!plain && (
         <div
           className="sky-sun absolute rounded-full"
           style={{
@@ -110,14 +126,14 @@ export function SkyBackground() {
         />
       )}
       {/* Clouds hide the stars; they come back when the rain clears. */}
-      {/* No stars on the Black theme: it stays a plain black window. */}
-      <StarField visibility={nightStars && !rain && !black ? sky.stars : 0} />
+      {/* No stars on the plain themes. */}
+      <StarField visibility={nightStars && !rain && !plain ? sky.stars : 0} />
       {/* The overcast: a grey veil over whatever hour it is, so the time of day still shows through. */}
       <div className="rain-veil absolute inset-0" style={{ opacity: rain ? 1 : 0 }} />
       <RainField active={rain} />
       {/*
         The album's colour, in front of the rain so the colour stays clean: over the left half on the Music
-        page, or (Black theme) from the top of the window on every page.
+        page, or (Dark) from the top of the window on every page.
       */}
       <div
         className={cn("album-wash absolute", fromTop ? "album-wash-top inset-x-0 top-0" : "inset-y-0 left-0")}
@@ -131,7 +147,7 @@ export function SkyBackground() {
       />
       {/*
         "Pulse with the music". The beat value (--pulse) is written on this wrapper and inherited by every
-        layer in it. Light and Dark also pour the colour in from the right, so it beats on both sides.
+        layer in it. Sky also pours the colour in from the right, so it beats on both sides.
       */}
       <div
         ref={pulseRef}

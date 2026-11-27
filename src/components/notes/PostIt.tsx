@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useDraggable } from "@dnd-kit/core";
-import { Copy, Crop, ListChecks, Palette, Pin, PinOff, Trash2 } from "lucide-react";
+import { Copy, Crop, ListChecks, Palette, PictureInPicture2, Pin, PinOff, Trash2 } from "lucide-react";
 import { ColorSwatches } from "@/components/ColorSwatches";
 import { ImageCropDialog } from "@/components/notes/ImageCropDialog";
 import { NoteBody, type NoteBodyHandle } from "@/components/notes/NoteBody";
@@ -16,6 +16,7 @@ import {
   useUpdateNoteText,
 } from "@/hooks/useNotes";
 import type { Note } from "@/lib/db/notes";
+import { floatNote, isTypingIn } from "@/lib/notesSync";
 import { cropImage, noteSizeForImage, toPngBlob, type CropRect } from "@/lib/noteImages";
 import { showToast } from "@/lib/toast";
 import {
@@ -71,7 +72,8 @@ export function PostIt({ note, needsRaise, dimmed, selected = false, groupOffset
   const [cropOpen, setCropOpen] = useState(false);
 
   // Text lives in local state while typing and is saved after a short pause, on blur, and on unmount.
-  // It is deliberately never re-synced from props, so a refetch cannot overwrite what is being typed.
+  // It only takes new text from props while nobody is typing in it (an edit made in the note's floating
+  // window), so a refetch can never overwrite what is being typed here.
   const [title, setTitle] = useState(note.title);
   const [content, setContent] = useState(note.content);
   const lastSaved = useRef({ title: note.title, content: note.content });
@@ -87,6 +89,15 @@ export function PostIt({ note, needsRaise, dimmed, selected = false, groupOffset
     return () => clearTimeout(timer);
   }, [title, content]);
   useEffect(() => () => saveRef.current(), []);
+
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (note.title === lastSaved.current.title && note.content === lastSaved.current.content) return;
+    if (isTypingIn(rootRef.current)) return;
+    lastSaved.current = { title: note.title, content: note.content };
+    setTitle(note.title);
+    setContent(note.content);
+  }, [note.title, note.content]);
 
   const bodyRef = useRef<NoteBodyHandle>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -210,7 +221,10 @@ export function PostIt({ note, needsRaise, dimmed, selected = false, groupOffset
 
   return (
     <div
-      ref={setNodeRef}
+      ref={(element) => {
+        setNodeRef(element);
+        rootRef.current = element;
+      }}
       onPointerDownCapture={raise}
       className={cn(
         "absolute flex flex-col rounded-sm shadow-md transition-opacity",
@@ -244,6 +258,20 @@ export function PostIt({ note, needsRaise, dimmed, selected = false, groupOffset
           className="flex items-center gap-0.5"
           onPointerDown={(event) => event.stopPropagation()}
         >
+          {!isImage && (
+            <button
+              type="button"
+              onClick={() => {
+                saveRef.current();
+                floatNote({ ...note, width, height }, rootRef.current);
+              }}
+              className={iconButton}
+              aria-label="Float on screen"
+              title="Float on screen (stays on top of other apps)"
+            >
+              <PictureInPicture2 className={iconSize} />
+            </button>
+          )}
           {isImage ? (
             <>
               <button

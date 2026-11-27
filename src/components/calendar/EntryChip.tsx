@@ -1,4 +1,4 @@
-import { Bell, Repeat } from "lucide-react";
+import { Bell, Flag, Lock, Repeat } from "lucide-react";
 import { readableTextColor } from "@/lib/notes";
 import type { ScheduleEntry } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,9 @@ interface EntryChipProps {
  * - Background: a task's project colour; everything else (and tasks without a project) sits on clear glass.
  */
 export function EntryChip({ entry, className }: EntryChipProps) {
-  const repeats = entry.occurrence !== undefined && entry.occurrence.item.repeatRule !== "none";
+  if (entry.holiday) return <HolidayChip entry={entry} className={className} />;
+  const item = entry.occurrence?.item;
+  const repeats = item !== undefined && (item.repeatRule !== "none" || item.occurrenceDates !== null);
   const projectColor = entry.kind === "task" ? entry.projectColor : null;
 
   return (
@@ -35,9 +37,37 @@ export function EntryChip({ entry, className }: EntryChipProps) {
         style={{ backgroundColor: entry.color }}
       />
       {entry.kind === "reminder" && <Bell className="size-3 shrink-0" />}
-      {entry.startTime && <span className="shrink-0 tabular-nums opacity-85">{entry.startTime}</span>}
+      {/* The later days of a multi-day item say when it ends, not "00:00". */}
+      {entry.startTime &&
+        (entry.occurrence && entry.occurrence.date !== entry.occurrence.instanceDate ? (
+          <span className="shrink-0 tabular-nums opacity-85">until {entry.endTime}</span>
+        ) : (
+          <span className="shrink-0 tabular-nums opacity-85">{entry.startTime}</span>
+        ))}
       <span className="truncate">{entry.title}</span>
       {repeats && <Repeat className="ml-auto size-3 shrink-0 opacity-70" aria-label="Repeats" />}
+      {item?.readOnly && !repeats && <Lock className="ml-auto size-3 shrink-0 opacity-60" aria-label="Edit on iPhone" />}
+    </div>
+  );
+}
+
+/**
+ * A holiday is a fact about the day, not something planned: no fill, just its name. A public holiday
+ * (a day off) carries a flag; an observance (Valentine's Day) is set quieter, without one.
+ */
+function HolidayChip({ entry, className }: EntryChipProps) {
+  const isPublic = entry.holiday?.kind === "public";
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-1.5 truncate px-1.5 py-[3px] text-[11px]",
+        isPublic ? "font-semibold text-foreground/90" : "text-muted-foreground",
+        className,
+      )}
+      title={`${entry.title} · ${isPublic ? "public holiday" : "observance"}`}
+    >
+      {isPublic && <Flag className="size-3 shrink-0" aria-hidden="true" />}
+      <span className="truncate">{entry.title}</span>
     </div>
   );
 }
