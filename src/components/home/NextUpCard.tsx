@@ -51,9 +51,9 @@ export function NextUpCard({ nextDeadline }: NextUpCardProps) {
       data-glass
       className="pane flex min-h-60 flex-col justify-between gap-6 p-6"
       style={{
-        // The hour's colour, poured through the glass.
+        // The hour's colour, poured through the glass (made stronger at the owner's request, 2026-11-28).
         background:
-          "linear-gradient(150deg, color-mix(in srgb, var(--sky-accent) 46%, transparent), color-mix(in srgb, var(--sky-accent) 14%, transparent) 75%), var(--glass-fill)",
+          "linear-gradient(150deg, color-mix(in srgb, var(--sky-accent) 60%, transparent), color-mix(in srgb, var(--sky-accent) 24%, transparent) 75%), var(--glass-fill)",
       }}
     >
       <h2 className="font-display text-[19px] leading-tight font-semibold tracking-[-0.02em]">

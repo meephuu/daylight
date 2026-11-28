@@ -195,9 +195,18 @@ fn backup_database_once(identifier: &str, label: &str) {
     let _ = fs::write(&marker, b"");
 }
 
-/// Bring the (possibly hidden or minimized) main window to the front.
+/// Set once the main window has been shown in this run of the app.
+static MAIN_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Bring the (possibly hidden or minimized) main window to the front. The first time in a run (at launch,
+/// or from the tray after a boot-time autostart) it opens maximized (owner's request); after that it comes
+/// back the way the user left it.
 fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        if !MAIN_SHOWN.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            // On Windows this shows the window already maximized, so it never flashes at its default size.
+            let _ = window.maximize();
+        }
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();

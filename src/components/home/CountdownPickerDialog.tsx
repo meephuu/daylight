@@ -42,7 +42,7 @@ function daysText(days: number): string {
 }
 
 /**
- * Tick up to three things to count down to: tasks with a due date, or calendar events and reminders
+ * Tick up to four things to count down to: tasks with a due date, or calendar events and reminders
  * (a repeating one counts down to its next day). Things already chosen stay listed so they can be unticked.
  */
 export function CountdownPickerDialog({

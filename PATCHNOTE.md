@@ -1,3 +1,30 @@
+# Daylight 2.8.1
+
+*28 November 2026 · changes since 2.8.0*
+
+A year view for the calendar, a tidier bottom of Home, and the window now opens full size.
+
+## Calendar
+
+- **Year view.** The view switch now reads Year / Month / Week / Day. Each month is its own card, all the same height, with up to three small dots under a day for what's on it (in each thing's own colour; a finished one is an empty ring; public holidays in grey). Hover a day to see what's on it.
+  - Click a day to open it in the Day view.
+  - Click anywhere else on a month's card to open that month.
+  - The arrows move a whole year, and this month's name has a short line under it.
+
+## Home
+
+- **Projects and Countdown side by side,** Projects on the left and Countdown on the right (stacked on narrow windows, Countdown first).
+  - The two start on the same line and are the same height. The countdown cards set the height; when there are more projects than fit, the Projects card scrolls inside instead of growing.
+  - Changing your countdowns is the small icon at the top right.
+- **Up to four countdowns** (was three), two per row on wide windows.
+- Countdown cards no longer show the task's priority, just its project.
+- The space between countdown cards now matches the rest of Home.
+- **Next up** shows the hour's colour a bit stronger.
+
+## Window
+
+- **Daylight opens maximized** the first time it shows (at launch, or the first time you open it from the tray after it starts with Windows). After that it comes back at the size you left it.
+
 # Daylight 2.8.0
 
 *27 November 2026 · changes since 2.7.1*

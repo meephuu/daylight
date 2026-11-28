@@ -76,16 +76,12 @@ function taskEntry(task: Task, project: Project | undefined, today: string): Cou
     finished: done ? { label: "Done" } : null,
     onNow: false,
     fraction: done ? 1 : elapsedFraction(task.createdAt, date, today),
-    meta: (
-      <>
-        {project && (
-          <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full" style={{ backgroundColor: project.color }} aria-hidden="true" />
-            {project.name}
-          </span>
-        )}
-        <span className="capitalize">{task.priority} priority</span>
-      </>
+    // Project only; the priority word was dropped (owner's call).
+    meta: project && (
+      <span className="flex items-center gap-1.5">
+        <span className="size-2 rounded-full" style={{ backgroundColor: project.color }} aria-hidden="true" />
+        {project.name}
+      </span>
     ),
     notes: task.notes,
   };
@@ -97,7 +93,8 @@ function CountdownTile({ entry, today }: { entry: CountdownEntry; today: string 
   const tone = countdownTone(days);
 
   return (
-    <Card className="relative gap-0 overflow-hidden py-0">
+    // At least as tall as two rows of projects (4 projects), the Projects pane beside it; more scroll there.
+    <Card className="relative min-h-[132px] gap-0 overflow-hidden py-0">
       {/* Grows to the row's height, so every tile's bar sits on the same line at the bottom. */}
       <div className="flex flex-1 items-stretch">
         {/* The ticket stub: days left, big, in the project's or event's colour wash. */}
@@ -132,7 +129,7 @@ function CountdownTile({ entry, today }: { entry: CountdownEntry; today: string 
             {format(parseISO(entry.date), "EEE, MMM d, yyyy")}
             {entry.time ? ` · ${entry.time}` : ""}
           </p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">{entry.meta}</div>
+          {entry.meta && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">{entry.meta}</div>}
           {entry.notes.trim() !== "" && <p className="line-clamp-1 text-xs text-muted-foreground/80">{entry.notes}</p>}
         </div>
       </div>
@@ -224,19 +221,21 @@ export function CountdownPanel({ tasks, projectsById }: CountdownPanelProps) {
 
   return (
     <section aria-label="Countdown" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3 px-1">
-        <h2 className="flex items-center gap-2 font-display text-[19px] font-semibold tracking-[-0.02em]">
-          <Hourglass className="size-4 text-foreground/70" />
-          Countdown
-        </h2>
-        <Button variant="ghost" size="sm" onClick={() => setPickerOpen(true)}>
+      {/* No title (owner's call): only the change button, on the right of a 32px row level with Projects' title. */}
+      <div className="flex h-8 items-center justify-end gap-3 px-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => setPickerOpen(true)}
+          aria-label={chosen.length === 0 ? "Choose countdowns" : "Change countdowns"}
+          title={chosen.length === 0 ? "Choose countdowns" : "Change countdowns"}
+        >
           <ListChecks className="size-4" />
-          {chosen.length === 0 ? "Choose" : "Change"}
         </Button>
       </div>
 
       {chosen.length === 0 ? (
-        <Card className="items-center gap-3 border-dashed py-8 text-center">
+        <Card className="flex-1 items-center justify-center gap-3 border-dashed py-8 text-center">
           <Hourglass className="size-8 text-muted-foreground/60" />
           <p className="text-sm font-medium">Count down to something that matters</p>
           <Button size="sm" onClick={() => setPickerOpen(true)}>
@@ -244,7 +243,7 @@ export function CountdownPanel({ tasks, projectsById }: CountdownPanelProps) {
           </Button>
         </Card>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(22rem,1fr))] gap-4">
+        <div className="grid flex-1 auto-rows-fr grid-cols-[repeat(auto-fit,minmax(22rem,1fr))] gap-3">
           {chosen.map((entry) => (
             <CountdownTile key={entry.key} entry={entry} today={today} />
           ))}

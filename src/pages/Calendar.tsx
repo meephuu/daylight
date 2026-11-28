@@ -14,6 +14,7 @@ import { CalendarItemFormDialog } from "@/components/calendar/CalendarItemFormDi
 import { DayCell } from "@/components/calendar/DayCell";
 import { DayView } from "@/components/calendar/DayView";
 import { EntryChip } from "@/components/calendar/EntryChip";
+import { YearView } from "@/components/calendar/YearView";
 import { TaskFormDialog } from "@/components/TaskFormDialog";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
@@ -115,7 +116,7 @@ export default function CalendarPage() {
     }
   }
 
-  // The page summary counts what falls in the month (or week) being shown.
+  // The page summary counts what falls in the year, month or week being shown.
   const inRange = useMemo(() => {
     const keys = days.filter((day) => mode !== "month" || day.getMonth() === cursor.getMonth()).map(toDateString);
     return keys.flatMap((key) => entries.get(key) ?? []);
@@ -127,6 +128,12 @@ export default function CalendarPage() {
   function showDay(day: Date) {
     setCursor(day);
     setMode("day");
+  }
+
+  /** A month's name in the Year view opens that month. */
+  function showMonth(month: Date) {
+    setCursor(month);
+    setMode("month");
   }
 
   const span = mode === "day" ? (toDateString(cursor) === todayString() ? "today" : "on this day") : `this ${mode}`;
@@ -144,6 +151,7 @@ export default function CalendarPage() {
               value={mode}
               onChange={setMode}
               options={[
+                { value: "year", label: "Year" },
                 { value: "month", label: "Month" },
                 { value: "week", label: "Week" },
                 { value: "day", label: "Day" },
@@ -179,7 +187,9 @@ export default function CalendarPage() {
         onDragEnd={handleDragEnd}
         onDragCancel={() => setDragging(null)}
       >
-        {mode === "day" ? (
+        {mode === "year" ? (
+          <YearView cursor={cursor} entriesByDate={entries} onPickDay={showDay} onPickMonth={showMonth} />
+        ) : mode === "day" ? (
           <DayView day={cursor} entriesByDate={entries} onPickDay={setCursor} onAdd={setChooserDate} onEdit={handleEdit} />
         ) : (
         <div className="pane overflow-hidden">

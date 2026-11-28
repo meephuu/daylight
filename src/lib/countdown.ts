@@ -9,7 +9,7 @@ import type { CalendarItem, OccurrenceState } from "@/lib/db/calendarItems";
 export const COUNTDOWN_KEY = "countdown_task_ids";
 
 /** How many countdowns the panel can show at once. */
-export const MAX_COUNTDOWN_TASKS = 3;
+export const MAX_COUNTDOWN_TASKS = 4;
 
 export type CountdownRef = { kind: "task"; id: number } | { kind: "event"; id: number };
 

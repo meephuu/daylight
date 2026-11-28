@@ -120,8 +120,19 @@ export default function HomePage() {
         </div>
       </div>
 
-      <CountdownPanel tasks={tasks} projectsById={projectsById} />
-      <ProjectProgressWidget projects={projects} />
+      {/*
+        Projects left, Countdown right, on the same columns as the grid above (Projects under the day).
+        Below 1024px they stack, Countdown first.
+      */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+        {/* Countdown alone sets the row's height; Projects fills it and scrolls inside (lg and up). */}
+        <div className="flex flex-col lg:col-span-6 xl:col-span-5 [&>*]:grow">
+          <ProjectProgressWidget projects={projects} />
+        </div>
+        <div className="order-first flex flex-col lg:order-none lg:col-span-6 xl:col-span-7 [&>*]:grow">
+          <CountdownPanel tasks={tasks} projectsById={projectsById} />
+        </div>
+      </div>
     </div>
   );
 }
