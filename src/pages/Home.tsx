@@ -84,7 +84,7 @@ export default function HomePage() {
 
       {/*
         Two rows that line up across the columns. Wide windows: the day spans both rows on the left; Next up
-        and Now playing share row 1 (so they are the same height); Tasks and the habits/training/money stack
+        and Now playing share row 1 (so they are the same height); Tasks and the training/money stack
         share row 2 (Tasks and the last card stretch, so every column ends on the same line). The day only
         fills the height the others set, scrolling inside, so its long list never stretches the page.
         Medium windows: the day beside Next up and Tasks, then Now playing beside the stack.
@@ -114,23 +114,32 @@ export default function HomePage() {
         </div>
         <div className="flex flex-col gap-3 lg:col-span-6 xl:col-span-3 xl:col-start-10 xl:row-start-2 [&>*]:h-auto [&>*]:shrink-0 [&>*:last-child]:grow">
           {/* Cards keep their full height (never squeezed); only the last one grows to fill the column. */}
-          <HabitToggles />
           <TodayTrainingWidget />
           <SpentThisMonthWidget />
         </div>
       </div>
 
       {/*
-        Projects left, Countdown right, on the same columns as the grid above (Projects under the day).
-        Below 1024px they stack, Countdown first.
+        Projects, Countdown and Habits (moved down here at the owner's request, 2026-12-01), on the same
+        columns as the grid above: Projects under the day, Countdown under Tasks, Habits under the
+        training/money stack. Medium windows: Projects beside Countdown, Habits across the full width
+        below. Below 1024px they stack, Countdown first.
       */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         {/* Countdown alone sets the row's height; Projects fills it and scrolls inside (lg and up). */}
         <div className="flex flex-col lg:col-span-6 xl:col-span-5 [&>*]:grow">
           <ProjectProgressWidget projects={projects} />
         </div>
-        <div className="order-first flex flex-col lg:order-none lg:col-span-6 xl:col-span-7 [&>*]:grow">
+        {/* No header row of its own any more: starts level with the Projects slab (h-8 + gap-3). */}
+        <div className="order-first flex flex-col lg:order-none lg:col-span-6 lg:pt-11 xl:col-span-4 [&>*]:grow">
           <CountdownPanel tasks={tasks} projectsById={projectsById} />
+        </div>
+        {/*
+          Projects has a 32px title row above its slab; on wide windows the habits slab starts on the same
+          line as it and Countdown (h-8 + gap-3) and stretches to the row's end.
+        */}
+        <div className="flex flex-col lg:col-span-12 xl:col-span-3 xl:pt-11 xl:[&>*]:grow">
+          <HabitToggles title={null} />
         </div>
       </div>
     </div>

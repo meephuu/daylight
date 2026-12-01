@@ -122,7 +122,8 @@ function CountdownTile({ entry, today }: { entry: CountdownEntry; today: string 
           )}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 px-5 py-4">
+        {/* Right padding keeps a long title clear of the change button in the corner. */}
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 py-4 pr-11 pl-5">
           <p className="line-clamp-2 font-display text-[18px] leading-snug font-semibold tracking-[-0.015em] break-words">{entry.title}</p>
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <CalendarDays className="size-3.5 shrink-0" />
@@ -220,19 +221,18 @@ export function CountdownPanel({ tasks, projectsById }: CountdownPanelProps) {
   if (isLoading) return null;
 
   return (
-    <section aria-label="Countdown" className="flex flex-col gap-3">
-      {/* No title (owner's call): only the change button, on the right of a 32px row level with Projects' title. */}
-      <div className="flex h-8 items-center justify-end gap-3 px-1">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setPickerOpen(true)}
-          aria-label={chosen.length === 0 ? "Choose countdowns" : "Change countdowns"}
-          title={chosen.length === 0 ? "Choose countdowns" : "Change countdowns"}
-        >
-          <ListChecks className="size-4" />
-        </Button>
-      </div>
+    <section aria-label="Countdown" className="relative flex flex-col gap-3">
+      {/* No title (owner's call): only the change button, in the top-right corner of the (first) slab (2026-12-01). */}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="absolute top-2.5 right-2.5 z-10"
+        onClick={() => setPickerOpen(true)}
+        aria-label={chosen.length === 0 ? "Choose countdowns" : "Change countdowns"}
+        title={chosen.length === 0 ? "Choose countdowns" : "Change countdowns"}
+      >
+        <ListChecks className="size-4" />
+      </Button>
 
       {chosen.length === 0 ? (
         <Card className="flex-1 items-center justify-center gap-3 border-dashed py-8 text-center">

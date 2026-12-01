@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { AlertCircle, ExternalLink, LogOut, Moon, RefreshCw, Sun, Sunrise, Sunset, Tags, type LucideIcon } from "lucide-react";
+import { AlertCircle, CloudSun, ExternalLink, LogOut, Moon, RefreshCw, Sun, Sunrise, Sunset, Tags, type LucideIcon } from "lucide-react";
 import { CalendarSelect } from "@/components/calendar/CalendarSelect";
 import { useSyncedAgo } from "@/components/calendar/SyncLine";
 import { PageHeader } from "@/components/PageHeader";
@@ -37,7 +37,8 @@ import { useTheme, type Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const THEME_OPTIONS: { value: Theme; label: string; icon: LucideIcon }[] = [
-  { value: "sky", label: "Sky", icon: Sun },
+  { value: "bright", label: "Bright", icon: Sun },
+  { value: "sky", label: "Sky", icon: CloudSun },
   { value: "dark", label: "Dark", icon: Moon },
 ];
 
@@ -105,6 +106,8 @@ export default function SettingsPage() {
   const nightStars = useAmbientPrefs((state) => state.nightStars);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const setNightStars = useAmbientPrefs((state) => state.setNightStars);
+  const dayGlass = useAmbientPrefs((state) => state.dayGlass);
+  const setDayGlass = useAmbientPrefs((state) => state.setDayGlass);
   const autostart = useAutostart();
   const setAutostart = useSetAutostart();
   const sun = sunTimes();
@@ -116,7 +119,7 @@ export default function SettingsPage() {
       <SettingsSection title="Appearance">
         <SettingRow
           label="Theme"
-          description="Sky shows the live sky. Dark is plain black with an orange accent."
+          description="Bright and Sky show the live sky, Bright in its new colours and Sky in the original ones. Dark is plain black with an orange accent."
           control={
             <Segmented
               aria-label="Theme"
@@ -210,6 +213,12 @@ export default function SettingsPage() {
           htmlFor="night-stars"
           description="Turns only the stars on or off; the sky itself always follows the time of day."
           control={<Switch id="night-stars" checked={nightStars} onCheckedChange={setNightStars} />}
+        />
+        <SettingRow
+          label="White glass by day"
+          htmlFor="day-glass"
+          description="While the sun is up, panels turn to white glass with black text. Off keeps them dark all day."
+          control={<Switch id="day-glass" checked={dayGlass} onCheckedChange={setDayGlass} />}
         />
       </SettingsSection>
 

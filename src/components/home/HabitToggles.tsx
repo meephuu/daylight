@@ -93,8 +93,11 @@ function HabitToggle({ habit, streak, todayCount }: { habit: Habit; streak: Stre
   );
 }
 
-/** Today's habits as a grid of round toggles: one tap checks a habit off, the ring fills toward its target. */
-export function HabitToggles({ title = "Habits", showLink = true }: { title?: string; showLink?: boolean }) {
+/**
+ * Today's habits as a grid of round toggles: one tap checks a habit off, the ring fills toward its target.
+ * `title={null}` drops the whole header, the heading and the met count (Home, owner's call 2026-12-01).
+ */
+export function HabitToggles({ title = "Habits", showLink = true }: { title?: string | null; showLink?: boolean }) {
   const habitsQuery = useHabits();
   const logsQuery = useHabitLogs();
   const habits = useMemo(() => (habitsQuery.data ?? []).filter((habit) => !habit.archived), [habitsQuery.data]);
@@ -108,19 +111,24 @@ export function HabitToggles({ title = "Habits", showLink = true }: { title?: st
   const metCount = rows.filter((row) => row.streak.currentMet).length;
 
   return (
-    <section className="pane flex flex-col gap-4 p-5" aria-labelledby="habits-title">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="habits-title" className="font-display text-[19px] leading-tight font-semibold tracking-[-0.02em]">
-          {title}
-        </h2>
-        {showLink ? (
-          <Link to="/habits" className="text-xs font-medium text-muted-foreground hover:text-foreground">
-            {habits.length > 0 ? `${metCount} of ${habits.length} met` : "Open"}
-          </Link>
-        ) : (
-          <span className="text-xs font-medium text-muted-foreground">{metCount} of {habits.length} met</span>
-        )}
-      </div>
+    <section
+      className="pane flex flex-col gap-4 p-5"
+      {...(title === null ? { "aria-label": "Habits" } : { "aria-labelledby": "habits-title" })}
+    >
+      {title !== null && (
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="habits-title" className="font-display text-[19px] leading-tight font-semibold tracking-[-0.02em]">
+            {title}
+          </h2>
+          {showLink ? (
+            <Link to="/habits" className="text-xs font-medium text-muted-foreground hover:text-foreground">
+              {habits.length > 0 ? `${metCount} of ${habits.length} met` : "Open"}
+            </Link>
+          ) : (
+            <span className="text-xs font-medium text-muted-foreground">{metCount} of {habits.length} met</span>
+          )}
+        </div>
+      )}
       {habits.length === 0 ? (
         <p className="text-sm text-muted-foreground">No habits yet. Add some on the Habits page.</p>
       ) : (

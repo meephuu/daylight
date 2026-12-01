@@ -64,10 +64,23 @@ function readNightStars(): boolean {
   }
 }
 
+const DAY_GLASS_KEY = "dayGlass";
+
+function readDayGlass(): boolean {
+  try {
+    return localStorage.getItem(DAY_GLASS_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
 interface AmbientPrefsState {
   /** Show the twinkling stars at night. On by default. */
   nightStars: boolean;
   setNightStars: (on: boolean) => void;
+  /** Sky theme: white glass with black ink while the sun is well up (index.css, "Day glass"). Off by default. */
+  dayGlass: boolean;
+  setDayGlass: (on: boolean) => void;
 }
 
 export const useAmbientPrefs = create<AmbientPrefsState>((set) => ({
@@ -79,6 +92,15 @@ export const useAmbientPrefs = create<AmbientPrefsState>((set) => ({
       // The choice still applies for this session if storage is unavailable.
     }
     set({ nightStars: on });
+  },
+  dayGlass: readDayGlass(),
+  setDayGlass: (on) => {
+    try {
+      localStorage.setItem(DAY_GLASS_KEY, on ? "on" : "off");
+    } catch {
+      // The choice still applies for this session if storage is unavailable.
+    }
+    set({ dayGlass: on });
   },
 }));
 

@@ -1,3 +1,30 @@
+# Daylight 2.8.2
+
+*1 December 2026 · changes since 2.8.1*
+
+A new sky, a third theme, an option for white glass by day, and a tidier bottom of Home.
+
+## Themes
+
+- **Three themes: Bright, Sky and Dark** (Settings > Appearance > Theme).
+  - **Bright** is the new sky: ten skies through the day, from Midnight and Astronomical Dawn to Sunset Fire and Dusk Violet, each a four-colour gradient tied to the sun's height, so it moves with the seasons.
+    - The morning and noon skies are a little darker and richer than the palette cards, so the text on the glass stays easy to read. The afternoon is blue to dusty lilac to soft peach (no yellow).
+    - The accent colour comes from each sky too (light purple at night, coral at first light, blue by day, peach in the afternoon, amber at golden hour, violet at dusk).
+  - **Sky** is the original sky, exactly as before, with its own accents.
+  - **Dark** is unchanged; at night it now wears Bright's softer light purple.
+  - If you had Sky chosen, it stays on the original sky: pick Bright to see the new one.
+
+## Settings
+
+- **White glass by day** (Settings > Sky, off by default). While the sun is up (from half an hour after sunrise to half an hour before sunset), the panels turn to white glass with black text, in Bright or Sky. Text set straight on the sky stays white; menus and dialogs stay dark.
+
+## Home
+
+- **Habits moved to the bottom row:** Projects, Countdown and Habits now sit side by side, on the same columns as the cards above (on medium windows Projects and Countdown share a row and Habits goes under them).
+  - The Habits card on Home has no title or "met" count any more, just the habit rings.
+  - Countdown cards now stack one per row.
+- **The countdown button** (choosing what to count down to) is now in the top-right corner of the countdown card, inside the glass.
+
 # Daylight 2.8.1
 
 *28 November 2026 · changes since 2.8.0*

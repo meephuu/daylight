@@ -4,10 +4,10 @@ import { accentFromCover, useNowPlayingStore } from "@/lib/nowPlaying";
 import { RainField } from "@/components/ambient/RainField";
 import { StarField } from "@/components/ambient/StarField";
 import { useAmbientMinutes, useAmbientPrefs, useWeather } from "@/lib/ambient";
-import { skyAt, sunTimes, type SkyColors } from "@/lib/sky";
+import { isDayGlass, skyAt, sunTimes, type SkyColors } from "@/lib/sky";
 
 import { markSkyLive } from "@/lib/miniTimer";
-import { isSkyTheme, useTheme } from "@/lib/theme";
+import { isSkyTheme, skyPalette, useTheme } from "@/lib/theme";
 import { useAudioPulse } from "@/lib/audioPulse";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +23,7 @@ function plainSky(dark: boolean, accent: string): SkyColors & { stars: number } 
   return {
     top: fill,
     mid: fill,
+    low: fill,
     bottom: fill,
     glow: fill,
     glowX: 50,
@@ -59,7 +60,7 @@ function useSunTimes() {
 /**
  * The window's sky: a full-bleed gradient and a soft sun that follow the real time of day, with the
  * night stars on top after dark. It also publishes the hour's colours as CSS custom properties
- * (--sky-top, --sky-mid, --sky-bottom, --sky-glow, --sky-accent) so the glass and small lit details
+ * (--sky-top, --sky-mid, --sky-low, --sky-bottom, --sky-glow, --sky-accent) so the glass and small lit details
  * across the app pick up the same light.
  */
 export function SkyBackground() {
@@ -68,9 +69,10 @@ export function SkyBackground() {
   const sun = useSunTimes();
   // Dark is a plain window; only the Sky theme shows the hour's sky.
   const plain = useTheme((state) => !isSkyTheme(state.theme));
-  const hourSky = skyAt(minutes, true, sun);
+  const palette = useTheme((state) => skyPalette(state.theme));
+  const hourSky = skyAt(minutes, true, sun, palette);
   // At night (the Sky theme's Evening and Night phases) Dark wears the Sky theme's accent, the same
-  // purple moving the same way (owner's request), and the orange again from First light.
+  // colour moving the same way (owner's request), and the orange again from First light.
   const night = hourSky.phase === "Evening" || hourSky.phase === "Night";
   const sky = plain ? plainSky(dark, night ? hourSky.accent : PLAIN_ACCENT) : hourSky;
   const nightStars = useAmbientPrefs((state) => state.nightStars);
@@ -101,6 +103,7 @@ export function SkyBackground() {
     const style = document.documentElement.style;
     style.setProperty("--sky-top", sky.top);
     style.setProperty("--sky-mid", sky.mid);
+    style.setProperty("--sky-low", sky.low);
     style.setProperty("--sky-bottom", sky.bottom);
     style.setProperty("--sky-glow", glow);
     style.setProperty("--sky-accent", accent);
@@ -108,7 +111,14 @@ export function SkyBackground() {
     // on a light theme's album colours, which are mid-tones (accentFromCover, 42% lightness).
     style.setProperty("--sky-accent-ink", dark ? "#0b1033" : cover ? "#ffffff" : "#000000");
     markSkyLive();
-  }, [sky.top, sky.mid, sky.bottom, glow, accent, dark, cover]);
+  }, [sky.top, sky.mid, sky.low, sky.bottom, glow, accent, dark, cover]);
+
+  // Day glass (Settings > Sky): the Sky theme's slabs turn to white glass with black ink while the sun is well up.
+  const dayGlassOn = useAmbientPrefs((state) => state.dayGlass);
+  const dayGlass = dayGlassOn && !plain && isDayGlass(minutes, sun);
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-day-glass", dayGlass);
+  }, [dayGlass]);
 
 
   return (
