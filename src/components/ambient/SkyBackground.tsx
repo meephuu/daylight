@@ -7,12 +7,15 @@ import { useAmbientMinutes, useAmbientPrefs, useWeather } from "@/lib/ambient";
 import { isDayGlass, skyAt, sunTimes, type SkyColors } from "@/lib/sky";
 
 import { markSkyLive } from "@/lib/miniTimer";
-import { isSkyTheme, skyPalette, useTheme } from "@/lib/theme";
+import { SceneLayer } from "@/components/ambient/SceneLayer";
+import { pondAccent, pondColors, pondLight } from "@/lib/koi";
+import { isReducedMotion, useMotion } from "@/lib/motion";
+import { isSkyTheme, skyPalette, themeScene, useTheme } from "@/lib/theme";
 import { useAudioPulse } from "@/lib/audioPulse";
 import { cn } from "@/lib/utils";
 
 /** The plain themes' one accent (owner's choice, 2026-11-27). */
-const PLAIN_ACCENT = "#ff7100";
+export const PLAIN_ACCENT = "#ff7100";
 
 /**
  * The Dark theme's sky: a still black window with its accent (the orange, or the Sky theme's at night):
@@ -67,14 +70,25 @@ export function SkyBackground() {
   const minutes = useAmbientMinutes();
   const dark = useIsDark();
   const sun = useSunTimes();
-  // Dark is a plain window; only the Sky theme shows the hour's sky.
-  const plain = useTheme((state) => !isSkyTheme(state.theme));
+  // Dark is a plain window; only the sky themes show the hour's sky; a scene theme (Koi pond) draws its own.
+  const plain = useTheme((state) => state.theme === "dark");
+  const scene = useTheme((state) => themeScene(state.theme));
+  const sceneSky = useTheme((state) => !isSkyTheme(state.theme) && state.theme !== "dark");
   const palette = useTheme((state) => skyPalette(state.theme));
   const hourSky = skyAt(minutes, true, sun, palette);
   // At night (the Sky theme's Evening and Night phases) Dark wears the Sky theme's accent, the same
   // colour moving the same way (owner's request), and the orange again from First light.
   const night = hourSky.phase === "Evening" || hourSky.phase === "Night";
-  const sky = plain ? plainSky(dark, night ? hourSky.accent : PLAIN_ACCENT) : hourSky;
+  // The pond: its light follows the same sun; its greens stand in for the sky's stops, its accent is its own.
+  const pond = pondLight(minutes, sun);
+  const sky = plain
+    ? plainSky(dark, night ? hourSky.accent : PLAIN_ACCENT)
+    : sceneSky
+      ? { ...pondColors(pond), glow: "#000000", glowX: 50, glowY: 50, glowOpacity: 0, accent: pondAccent(pond), stars: 0 }
+      : hourSky;
+  // Animations off: the scene draws one still frame.
+  useMotion((state) => state.preference); // re-render when the setting changes
+  const reduceMotion = isReducedMotion();
   const nightStars = useAmbientPrefs((state) => state.nightStars);
   const rain = useWeather((state) => state.rain);
   // Music page option: while a song plays, its cover's colour becomes the sky's accent and sun.
@@ -115,7 +129,7 @@ export function SkyBackground() {
 
   // Day glass (Settings > Sky): the Sky theme's slabs turn to white glass with black ink while the sun is well up.
   const dayGlassOn = useAmbientPrefs((state) => state.dayGlass);
-  const dayGlass = dayGlassOn && !plain && isDayGlass(minutes, sun);
+  const dayGlass = dayGlassOn && !plain && !sceneSky && isDayGlass(minutes, sun);
   useEffect(() => {
     document.documentElement.toggleAttribute("data-day-glass", dayGlass);
   }, [dayGlass]);
@@ -123,8 +137,10 @@ export function SkyBackground() {
 
   return (
     <div aria-hidden="true" className="sky sky-root pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+      {/* A scene theme's own world (the koi pond), in place of the sky's sun and stars. */}
+      {scene && <SceneLayer src={scene} state={{ day: pond.day, warm: pond.warm, reduce: reduceMotion }} />}
       {/* The plain themes stay plain: no sun or time-of-day glow behind the glass. */}
-      {!plain && (
+      {!plain && !sceneSky && (
         <div
           className="sky-sun absolute rounded-full"
           style={{
@@ -137,7 +153,7 @@ export function SkyBackground() {
       )}
       {/* Clouds hide the stars; they come back when the rain clears. */}
       {/* No stars on the plain themes. */}
-      <StarField visibility={nightStars && !rain && !plain ? sky.stars : 0} />
+      <StarField visibility={nightStars && !rain && !plain && !sceneSky ? sky.stars : 0} />
       {/* The overcast: a grey veil over whatever hour it is, so the time of day still shows through. */}
       <div className="rain-veil absolute inset-0" style={{ opacity: rain ? 1 : 0 }} />
       <RainField active={rain} />

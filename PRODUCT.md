@@ -41,7 +41,7 @@ A private, offline, single-user dashboard whose background follows the actual ti
 - Name: Daylight (this version: Daylight 2.0). Existing logo in src/assets/logo.png and app icons.
 - The time-of-day sky is the signature and is to be made the star of 2.0 (owner's decision).
 - Owner's binding visual direction for 2.0: glassy, with noticeably more color than v1.
-- Themes (owner's decision, 2026-11-27): Dark, a plain black window with one orange accent, and Sky, the live time-of-day sky. No light theme.
+- Themes (owner's decisions, 2026-11-27 to 2026-12-04): Bright and Sky (the live time-of-day sky in two palettes), Dark (a plain black window with one orange accent) and Koi pond (an interactive pond scene whose light follows the same sun). No light theme. New themes are meant to arrive later as theme files from a Marketplace panel, made by the owner only.
 
 ## Evidence on Hand
 

@@ -1,3 +1,22 @@
+# Daylight 2.9.0
+
+*4 December 2026 · changes since 2.8.2*
+
+Themes are now cards with live pictures, there is a Marketplace for more themes, and the first one is a koi pond you can play with.
+
+## Themes
+
+- **Theme cards** (Settings > Appearance > Theme). Instead of the Bright / Sky / Dark switch, each theme is a card with a small picture of Daylight in that theme right now: the hour's sky, sun glow and stars, your white-glass-by-day setting, and the theme's accent. The line above them says which moment they show ("evening, 22:40").
+  - The chosen theme has an accent outline and a tick. Arrow keys move the choice.
+- **Marketplace.** The "More from Marketplace" card opens a panel of themes you can add, four to a row. **Add theme** puts it in Settings and switches to it; an added theme shows "Added" and can be removed again (if it was on, Bright comes back).
+
+## Koi pond (the first Marketplace theme)
+
+- **A pond in place of the sky:** deep green water with a moving web of sunlight and glints, lily pads with lotus flowers, drifting duckweed, and six koi (red-and-white, gold, orange-and-black, brown-orange, platinum, red) that swim, glide and rise to the surface now and then.
+- **They notice you:** sometimes one or two follow your cursor and circle under it, then lose interest when it stops. Click open water (not a panel or button) and a ripple spreads while the nearest two come to feed.
+- **It follows the sun** like the sky: moonlit at night, warm at golden hour. The accent is picked from the pond: lily green by day, koi orange at golden hour, moon jade at night. The panels turn to green-tinted glass.
+- With Animations off, the pond stays as a still picture.
+
 # Daylight 2.8.2
 
 *1 December 2026 · changes since 2.8.1*

@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { AlertCircle, CloudSun, ExternalLink, LogOut, Moon, RefreshCw, Sun, Sunrise, Sunset, Tags, type LucideIcon } from "lucide-react";
+import { AlertCircle, ExternalLink, LogOut, RefreshCw, Sunrise, Sunset, Tags } from "lucide-react";
 import { CalendarSelect } from "@/components/calendar/CalendarSelect";
 import { useSyncedAgo } from "@/components/calendar/SyncLine";
 import { PageHeader } from "@/components/PageHeader";
 import { Segmented } from "@/components/Segmented";
+import { ThemePicker } from "@/components/settings/ThemePicker";
 import { CategoryManagerDialog } from "@/components/expenses/CategoryManagerDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,19 +29,12 @@ import {
 import { useSettingsMap } from "@/hooks/useSettings";
 import { HOLIDAYS_ENABLED_KEY, HOLIDAYS_OBSERVANCES_KEY } from "@/lib/holidays";
 import { calendarNames } from "@/lib/icloud/sync";
-import { useAmbientPrefs } from "@/lib/ambient";
-import { formatClock, sunTimes } from "@/lib/sky";
+import { useAmbientMinutes, useAmbientPrefs } from "@/lib/ambient";
+import { formatClock, skyAt, sunTimes } from "@/lib/sky";
 import { DISPLAY_FONTS, useDisplayFont } from "@/lib/font";
 import { systemReducesMotion, useMotion } from "@/lib/motion";
 import { useSidebar } from "@/lib/sidebar";
-import { useTheme, type Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-
-const THEME_OPTIONS: { value: Theme; label: string; icon: LucideIcon }[] = [
-  { value: "bright", label: "Bright", icon: Sun },
-  { value: "sky", label: "Sky", icon: CloudSun },
-  { value: "dark", label: "Dark", icon: Moon },
-];
 
 /** A titled slab holding a list of setting rows split by hairlines. */
 function SettingsSection({
@@ -99,7 +93,6 @@ function SettingRow({
 }
 
 export default function SettingsPage() {
-  const { theme, setTheme } = useTheme();
   const { preference: motion, setPreference: setMotion } = useMotion();
   const { font: displayFont, setFont: setDisplayFont } = useDisplayFont();
   const { compact: compactSidebar, setCompact: setCompactSidebar } = useSidebar();
@@ -111,32 +104,23 @@ export default function SettingsPage() {
   const autostart = useAutostart();
   const setAutostart = useSetAutostart();
   const sun = sunTimes();
+  const minutes = useAmbientMinutes();
+  const phase = skyAt(minutes, true, sun).phase;
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-3">
       <PageHeader title="Settings" summary="How Daylight looks, and what it does when Windows starts." />
 
       <SettingsSection title="Appearance">
-        <SettingRow
-          label="Theme"
-          description="Bright and Sky show the live sky, Bright in its new colours and Sky in the original ones. Dark is plain black with an orange accent."
-          control={
-            <Segmented
-              aria-label="Theme"
-              value={theme}
-              onChange={setTheme}
-              options={THEME_OPTIONS.map(({ value, label, icon: Icon }) => ({
-                value,
-                label: (
-                  <>
-                    <Icon className="size-4" />
-                    {label}
-                  </>
-                ),
-              }))}
-            />
-          }
-        />
+        <div className="py-4">
+          <p id="theme-label" className="text-sm font-medium">
+            Theme
+          </p>
+          <p className="mt-1 text-xs text-pretty text-muted-foreground">
+            Each picture is Daylight right now: {phase.toLowerCase()}, {formatClock(minutes)}.
+          </p>
+          <ThemePicker aria-labelledby="theme-label" className="mt-4 mb-1" />
+        </div>
         <SettingRow
           label="Display font"
           description="For the greeting, titles and big numbers. Everything else stays in the body font."

@@ -1,0 +1,91 @@
+import { useEffect, useRef } from "react";
+
+/** What the app tells a scene about the moment (see public/themes/koi/scene.js for the messages). */
+export interface SceneState {
+  day: number;
+  warm: number;
+  reduce: boolean;
+}
+
+/** Clicks on these are the app's own; a click anywhere else lands on the scene (e.g. on the pond's water). */
+const APP_SURFACES = ".pane, [data-glass], button, a, input, textarea, select, label, [role=dialog], [role=menu], header, aside";
+
+/**
+ * A theme's scene: its own page, drawn full-window behind the glass in a sandboxed frame (scripts only:
+ * no access to the app, its storage or Tauri). It never takes the pointer; the app passes it the cursor,
+ * clicks on bare background, the time of day's light and whether to animate.
+ */
+export function SceneLayer({ src, state }: { src: string; state: SceneState }) {
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const post = (message: Record<string, unknown>) => frameRef.current?.contentWindow?.postMessage(message, "*");
+
+  useEffect(() => {
+    post({ type: "light", day: state.day, warm: state.warm });
+  }, [state.day, state.warm]);
+
+  useEffect(() => {
+    post({ type: "motion", reduce: state.reduce });
+  }, [state.reduce]);
+
+  useEffect(() => {
+    const sendAll = () => {
+      const current = stateRef.current;
+      post({ type: "light", day: current.day, warm: current.warm });
+      post({ type: "motion", reduce: current.reduce });
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== frameRef.current?.contentWindow) return;
+      if ((event.data as { type?: unknown } | null)?.type === "ready") sendAll();
+    };
+    // The cursor, once a frame at most.
+    let frame = 0;
+    let at: { x: number; y: number } | null = null;
+    const onMove = (event: PointerEvent) => {
+      at = { x: event.clientX, y: event.clientY };
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (at) post({ type: "pointer", ...at });
+      });
+    };
+    const onLeave = () => post({ type: "leave" });
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (event.button !== 0 || target?.closest(APP_SURFACES)) return;
+      post({ type: "tap", x: event.clientX, y: event.clientY });
+    };
+    window.addEventListener("message", onMessage);
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerdown", onDown, { passive: true });
+    document.documentElement.addEventListener("pointerleave", onLeave);
+    window.addEventListener("blur", onLeave);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onDown);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("blur", onLeave);
+    };
+  }, []);
+
+  return (
+    <iframe
+      ref={frameRef}
+      src={src}
+      title=""
+      aria-hidden="true"
+      tabIndex={-1}
+      sandbox="allow-scripts"
+      onLoad={() => {
+        const current = stateRef.current;
+        post({ type: "light", day: current.day, warm: current.warm });
+        post({ type: "motion", reduce: current.reduce });
+      }}
+      className="pointer-events-none absolute inset-0 size-full border-0"
+    />
+  );
+}

@@ -269,7 +269,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** Blends in linear light, which keeps sunset oranges and blues from going muddy halfway. */
-function mixColor(a: string, b: string, t: number): string {
+export function mixColor(a: string, b: string, t: number): string {
   const lin = (c: number) => Math.pow(c / 255, 2.2);
   const gam = (c: number) => Math.pow(c, 1 / 2.2) * 255;
   const ca = parseHex(a);
