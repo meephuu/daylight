@@ -1,32 +1,27 @@
 import { create } from "zustand";
 import { isReducedMotion } from "@/lib/motion";
-import { KOI_SCENE } from "@/lib/koi";
 import type { SkyPalette } from "@/lib/sky";
+import { initThemePackages, useThemePackages, type ThemeManifest } from "@/lib/themePackages";
 
 /**
- * The themes, all dark (owner's choices, 2026-11-27 and 2026-12-01); Bright is the default:
+ * The themes, all dark (owner's choices, 2026-11-27 to 2026-12-04); Bright is the default:
  * - "bright" is the live sky over Bangkok in the sky_hours palette (lib/sky.ts SKY_HOURS), behind dark
  *   glass (or white glass by day, if that is switched on).
  * - "sky" is the same live sky in its original colours (lib/sky.ts CLASSIC), kept as its own theme.
  * - "dark" is a plain black window with neutral glass and one fixed orange accent: no sky, no sun, no
  *   stars. It sets the `dark` and `plain` classes.
- * - "koi" (owner's request, 2026-12-04) is a scene theme: a koi pond drawn by its own page in a sandboxed
- *   frame behind the glass (components/ambient/SceneLayer.tsx, public/themes/koi), with green glass
- *   (`[data-theme="koi"]` in index.css) and an accent picked from the pond (lib/koi.ts).
- * The two sky themes set `dark` only, plus `data-sky-palette` for the gradient's stops. Every dark style
+ * - Any other id is a theme added from the Marketplace (lib/themePackages.ts): downloaded from the owner's
+ *   theme repo, with its own colours and glass, and a scene or video behind the glass (e.g. "koi", the
+ *   koi pond).
+ * The sky themes set `dark` only, plus `data-sky-palette` for the gradient's stops. Every dark style
  * (Tailwind's `dark:`) applies to all of them; `.dark.plain` only swaps the colours.
  * There is no light theme any more (tried and dropped by the owner), so no "follow Windows" either.
- * `<html data-theme>` names the theme for the CSS.
+ * `<html data-theme>` names the theme for the CSS (a Marketplace theme's glass is keyed on it).
  */
-export type Theme = "bright" | "sky" | "dark" | "koi";
+export type Theme = string;
 
 /** The themes every copy of Daylight has. */
 export const BUILT_IN_THEMES: Theme[] = ["bright", "sky", "dark"];
-/**
- * The themes offered in the Marketplace (Settings > Appearance > More from Marketplace, owner's request,
- * 2026-12-04). One joins the Settings theme cards once it is added there.
- */
-export const MARKET_THEMES: Theme[] = ["koi"];
 
 const STORAGE_KEY = "theme-v2";
 const INSTALLED_KEY = "themes-added";
@@ -34,42 +29,43 @@ const INSTALLED_KEY = "themes-added";
 const OLD_STORAGE_KEY = "theme";
 const FROM_OLD: Record<string, Theme> = { dark: "sky", black: "dark" };
 
-function readStoredTheme(): Theme {
+/** A Marketplace theme's theme.json, if it has been downloaded. */
+export function themePackage(theme: Theme): ThemeManifest | null {
+  return useThemePackages.getState().packages[theme] ?? null;
+}
+
+/** A theme Daylight can show right now: a built-in one or a downloaded one. */
+function usable(theme: string): boolean {
+  return BUILT_IN_THEMES.includes(theme) || !!themePackage(theme);
+}
+
+function readSaved(): string {
   const value = localStorage.getItem(STORAGE_KEY);
-  if (value === "bright" || value === "dark" || value === "sky" || value === "koi") return value;
+  if (value) return value;
   // First start since the rename: carry the old choice over. Nothing saved (or a saved Light / System,
   // both gone): the default, Bright.
-  const migrated = (value ? undefined : FROM_OLD[localStorage.getItem(OLD_STORAGE_KEY) ?? ""]) ?? "bright";
+  const migrated = FROM_OLD[localStorage.getItem(OLD_STORAGE_KEY) ?? ""] ?? "bright";
   localStorage.setItem(STORAGE_KEY, migrated);
   return migrated;
 }
 
-/** The Marketplace themes added so far, in the order they were added. */
-function readInstalled(current: Theme): Theme[] {
-  let saved: unknown = [];
+/** The Marketplace themes added so far, in the order they were added (downloaded or not yet). */
+function readAdded(): string[] {
   try {
-    saved = JSON.parse(localStorage.getItem(INSTALLED_KEY) ?? "[]");
+    const saved: unknown = JSON.parse(localStorage.getItem(INSTALLED_KEY) ?? "[]");
+    return Array.isArray(saved) ? saved.filter((value): value is string => typeof value === "string" && !BUILT_IN_THEMES.includes(value)) : [];
   } catch {
-    saved = [];
+    return [];
   }
-  const installed = (Array.isArray(saved) ? saved : []).filter((value): value is Theme => MARKET_THEMES.includes(value as Theme));
-  // A Marketplace theme that is already on counts as added (it was chosen before the Marketplace existed).
-  if (MARKET_THEMES.includes(current) && !installed.includes(current)) installed.push(current);
-  return installed;
 }
 
-function saveInstalled(installed: Theme[]): void {
-  localStorage.setItem(INSTALLED_KEY, JSON.stringify(installed));
+function saveAdded(added: string[]): void {
+  localStorage.setItem(INSTALLED_KEY, JSON.stringify(added));
 }
 
 /** True when the theme shows the live sky (Bright and Sky do). */
 export function isSkyTheme(theme: Theme): boolean {
   return theme === "bright" || theme === "sky";
-}
-
-/** The page a scene theme draws behind the glass, or null for the sky and plain themes. */
-export function themeScene(theme: Theme): string | null {
-  return theme === "koi" ? KOI_SCENE : null;
 }
 
 /** The sky's colours in this theme: Sky keeps the original palette; Bright (and Dark's night accent) the new one. */
@@ -88,32 +84,39 @@ export function applyTheme(theme: Theme): void {
 interface ThemeState {
   theme: Theme;
   setTheme: (theme: Theme) => void;
-  /** Marketplace themes added to Settings. */
+  /** Marketplace themes added to Settings, in the order they were added. */
   installed: Theme[];
-  /** Add a Marketplace theme to Settings and switch to it. */
-  install: (theme: Theme) => void;
-  /** Take a Marketplace theme off Settings; if it is on, Bright takes over. */
-  uninstall: (theme: Theme) => void;
+  /** Downloads a Marketplace theme (or its newer version; from `source`, where the Marketplace read it), adds it to Settings and switches to it. */
+  install: (theme: Theme, source?: string) => Promise<void>;
+  /** Takes a Marketplace theme off Settings and deletes its files; if it is on, Bright takes over. */
+  uninstall: (theme: Theme) => Promise<void>;
 }
 
-const initialTheme = readStoredTheme();
+const savedTheme = readSaved();
+const addedThemes = readAdded();
+// A theme chosen before it could be downloaded (Koi pond in 2.9.0 came with the app) counts as added; it
+// shows once its files arrive (see initTheme), Bright until then.
+if (!BUILT_IN_THEMES.includes(savedTheme) && !addedThemes.includes(savedTheme)) addedThemes.push(savedTheme);
 
 export const useTheme = create<ThemeState>((set, get) => ({
-  theme: initialTheme,
-  installed: readInstalled(initialTheme),
-  install: (theme) => {
+  theme: usable(savedTheme) ? savedTheme : "bright",
+  installed: addedThemes,
+  install: async (theme, source) => {
+    await useThemePackages.getState().download(theme, source);
     const installed = get().installed.includes(theme) ? get().installed : [...get().installed, theme];
-    saveInstalled(installed);
+    saveAdded(installed);
     set({ installed });
     get().setTheme(theme);
   },
-  uninstall: (theme) => {
-    const installed = get().installed.filter((value) => value !== theme);
-    saveInstalled(installed);
-    set({ installed });
+  uninstall: async (theme) => {
     if (get().theme === theme) get().setTheme("bright");
+    const installed = get().installed.filter((value) => value !== theme);
+    saveAdded(installed);
+    set({ installed });
+    await useThemePackages.getState().discard(theme);
   },
   setTheme: (theme) => {
+    if (!usable(theme)) return;
     localStorage.setItem(STORAGE_KEY, theme);
     const apply = () => {
       applyTheme(theme);
@@ -133,7 +136,25 @@ if (import.meta.env.DEV) {
   };
 }
 
-/** Apply the saved theme. */
+/**
+ * Apply the saved theme. Added themes whose files are missing (added in 2.9.0, when Koi pond came with
+ * the app, or a download that never finished) are fetched again in the background, and the saved one
+ * comes back on once it has arrived.
+ */
 export function initTheme(): void {
+  initThemePackages();
   applyTheme(useTheme.getState().theme);
+  const { packages, download } = useThemePackages.getState();
+  for (const id of useTheme.getState().installed) {
+    if (packages[id]) continue;
+    download(id)
+      .then(() => {
+        if (localStorage.getItem(STORAGE_KEY) === id) useTheme.getState().setTheme(id);
+      })
+      .catch(() => {
+        // Offline or gone from the repo: try again next start.
+      });
+  }
+  // Keeps a chosen theme that came with 2.9.0 (never in this list) on Settings once it downloads.
+  saveAdded(useTheme.getState().installed);
 }

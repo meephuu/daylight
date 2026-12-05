@@ -7,10 +7,10 @@ import { useAmbientMinutes, useAmbientPrefs, useWeather } from "@/lib/ambient";
 import { isDayGlass, skyAt, sunTimes, type SkyColors } from "@/lib/sky";
 
 import { markSkyLive } from "@/lib/miniTimer";
-import { SceneLayer } from "@/components/ambient/SceneLayer";
-import { pondAccent, pondColors, pondLight } from "@/lib/koi";
+import { SceneLayer, VideoLayer } from "@/components/ambient/SceneLayer";
 import { isReducedMotion, useMotion } from "@/lib/motion";
-import { isSkyTheme, skyPalette, themeScene, useTheme } from "@/lib/theme";
+import { skyPalette, useTheme } from "@/lib/theme";
+import { packageFile, sceneLight, themeColors, themeVideo, useThemePackages } from "@/lib/themePackages";
 import { useAudioPulse } from "@/lib/audioPulse";
 import { cn } from "@/lib/utils";
 
@@ -70,22 +70,27 @@ export function SkyBackground() {
   const minutes = useAmbientMinutes();
   const dark = useIsDark();
   const sun = useSunTimes();
-  // Dark is a plain window; only the sky themes show the hour's sky; a scene theme (Koi pond) draws its own.
-  const plain = useTheme((state) => state.theme === "dark");
-  const scene = useTheme((state) => themeScene(state.theme));
-  const sceneSky = useTheme((state) => !isSkyTheme(state.theme) && state.theme !== "dark");
+  // Dark is a plain window; only the sky themes show the hour's sky; a Marketplace theme brings its own
+  // colours, and maybe a scene (the koi pond) or a video.
+  const theme = useTheme((state) => state.theme);
+  const plain = theme === "dark";
+  const manifest = useThemePackages((state) => state.packages[theme]);
+  const sceneSky = !!manifest;
   const palette = useTheme((state) => skyPalette(state.theme));
   const hourSky = skyAt(minutes, true, sun, palette);
   // At night (the Sky theme's Evening and Night phases) Dark wears the Sky theme's accent, the same
   // colour moving the same way (owner's request), and the orange again from First light.
   const night = hourSky.phase === "Evening" || hourSky.phase === "Night";
-  // The pond: its light follows the same sun; its greens stand in for the sky's stops, its accent is its own.
-  const pond = pondLight(minutes, sun);
+  // A Marketplace theme's light follows the same sun; its colours stand in for the sky's stops and accent.
+  const light = sceneLight(minutes, sun);
   const sky = plain
     ? plainSky(dark, night ? hourSky.accent : PLAIN_ACCENT)
-    : sceneSky
-      ? { ...pondColors(pond), glow: "#000000", glowX: 50, glowY: 50, glowOpacity: 0, accent: pondAccent(pond), stars: 0 }
+    : manifest
+      ? { ...themeColors(manifest, light), glow: "#000000", glowX: 50, glowY: 50, glowOpacity: 0, stars: 0 }
       : hourSky;
+  const scene = manifest?.scene ? packageFile(manifest, manifest.scene) : null;
+  const videoFile = manifest ? themeVideo(manifest, light) : null;
+  const video = manifest && videoFile ? packageFile(manifest, videoFile) : null;
   // Animations off: the scene draws one still frame.
   useMotion((state) => state.preference); // re-render when the setting changes
   const reduceMotion = isReducedMotion();
@@ -137,8 +142,9 @@ export function SkyBackground() {
 
   return (
     <div aria-hidden="true" className="sky sky-root pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      {/* A scene theme's own world (the koi pond), in place of the sky's sun and stars. */}
-      {scene && <SceneLayer src={scene} state={{ day: pond.day, warm: pond.warm, reduce: reduceMotion }} />}
+      {/* A Marketplace theme's own world (a video, or a live scene like the koi pond), in place of the sky's sun and stars. */}
+      {video && <VideoLayer src={video} still={reduceMotion} />}
+      {scene && <SceneLayer src={scene} state={{ day: light.day, warm: light.warm, reduce: reduceMotion }} />}
       {/* The plain themes stay plain: no sun or time-of-day glow behind the glass. */}
       {!plain && !sceneSky && (
         <div

@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 
-/** What the app tells a scene about the moment (see public/themes/koi/scene.js for the messages). */
+/** What the app tells a scene about the moment (the messages are listed in the daylight-themes repo's README). */
 export interface SceneState {
   day: number;
   warm: number;
@@ -86,6 +87,50 @@ export function SceneLayer({ src, state }: { src: string; state: SceneState }) {
         post({ type: "motion", reduce: current.reduce });
       }}
       className="pointer-events-none absolute inset-0 size-full border-0"
+    />
+  );
+}
+
+/**
+ * A theme's video, full-window behind the glass: muted, looping, cropped to fill. It fades in once it can
+ * play (a day/night change cross-fades through the theme's colours), stops while the window is hidden,
+ * and with Animations off holds its first frame.
+ */
+export function VideoLayer({ src, still }: { src: string; still: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => setReady(false), [src]);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const sync = () => {
+      if (still || document.hidden) video.pause();
+      else void video.play().catch(() => {});
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [src, still]);
+
+  return (
+    <video
+      ref={ref}
+      key={src}
+      src={src}
+      muted
+      loop
+      playsInline
+      autoPlay={!still}
+      preload="auto"
+      aria-hidden="true"
+      tabIndex={-1}
+      onLoadedData={() => setReady(true)}
+      className={cn(
+        "pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-700 motion-reduce:transition-none",
+        ready ? "opacity-100" : "opacity-0",
+      )}
     />
   );
 }

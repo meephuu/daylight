@@ -250,38 +250,6 @@
     --sidebar-ring: #ff7100;
 }
 
-/*
- * Koi pond theme (owner's request, 2026-12-04): the pond scene behind green-smoked glass, so the panes
- * belong to the water instead of the sky's navy. Light ink as in Sky. The accent comes from the pond
- * (lib/koi.ts) through SkyBackground like every theme's.
- */
-.dark[data-theme="koi"] {
-    --background: #0d2a1f;
-    --foreground: #eef7f0;
-    --card: rgb(7 30 22 / 0.46);
-    --card-foreground: #eef7f0;
-    --popover: rgb(10 36 27 / 0.92);
-    --popover-foreground: #eef7f0;
-    --primary: #f2faf4;
-    --primary-foreground: #0a2018;
-    --secondary-foreground: #eef7f0;
-    --muted-foreground: #b4cbbd;
-    --accent-foreground: #eef7f0;
-    --border: rgb(255 255 255 / 0.13);
-
-    --glass-fill: rgb(7 30 22 / 0.46);
-    --glass-fill-strong: rgb(11 38 28 / 0.92);
-    --glass-edge: rgb(255 255 255 / 0.24);
-    --glass-rim: rgb(255 255 255 / 0.09);
-    --glass-shadow: 0 8px 24px -14px rgb(0 12 6 / 0.6);
-    --glass-well: rgb(2 18 12 / 0.32);
-
-    --sidebar-foreground: #eef7f0;
-    --sidebar-primary: #f2faf4;
-    --sidebar-primary-foreground: #0a2018;
-    --sidebar-accent-foreground: #eef7f0;
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;

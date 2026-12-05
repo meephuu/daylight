@@ -1,3 +1,20 @@
+# Daylight 2.9.1
+
+*5 December 2026 · changes since 2.9.0*
+
+Marketplace themes now download from the internet, so new themes and theme updates arrive without a new version of Daylight.
+
+## Marketplace
+
+- **Themes are downloaded.** The Marketplace lists the themes in Daylight's theme collection online. **Add theme** downloads it (a spinner shows while it does), then switches to it as before. **Remove** also deletes its files.
+- **Update.** When a theme you've added has a newer version, its Marketplace card shows **Update** next to Remove. The new version replaces the old one right away, even while you're using it.
+- **No internet:** the Marketplace says it couldn't reach the collection and offers **Try again**. Themes you've already added keep working offline.
+- **Video themes** are now possible: a theme can be a looping video behind the glass, or one video for the day and another for the night. It pauses while Daylight is hidden and stays still with Animations off.
+
+## Koi pond
+
+- Koi pond is now a Marketplace theme like any other. If you had it on in 2.9.0, Daylight downloads it the first time it starts (Bright shows for a moment until it arrives) and keeps it on. Nothing else about the pond changes.
+
 # Daylight 2.9.0
 
 *4 December 2026 · changes since 2.8.2*

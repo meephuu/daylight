@@ -15,6 +15,7 @@ mod icloud;
 mod launcher;
 mod media;
 mod screentime;
+mod themes;
 
 // Database file name, stored in the app's config directory (see Settings page later).
 const DB_URL: &str = "sqlite:my-dashboard.db";
@@ -726,6 +727,23 @@ async fn holiday_feed() -> Result<String, String> {
         .map_err(|error| error.to_string())?
 }
 
+/// Settings > Marketplace: downloads a theme from the owner's theme repo into the app's data folder and
+/// returns its theme.json (src/themes.rs). `base` is only honoured by dev builds, for a local server.
+#[tauri::command]
+async fn themes_install(app: tauri::AppHandle, id: String, base: Option<String>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || themes::install(&app, &id, base))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+/// Settings > Marketplace: deletes a downloaded theme.
+#[tauri::command]
+async fn themes_remove(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || themes::remove(&app, &id))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let context = tauri::generate_context!();
@@ -761,6 +779,11 @@ pub fn run() {
                 .add_migrations(DB_URL, migrations())
                 .build(),
         )
+        // Downloaded themes, served to the window at theme://<id>/<file> (http://theme.localhost/ on Windows).
+        .register_asynchronous_uri_scheme_protocol("theme", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            std::thread::spawn(move || responder.respond(themes::serve(&app, &request)));
+        })
         .setup(|app| {
             screentime::start();
             setup_tray(app)?;
@@ -799,7 +822,9 @@ pub fn run() {
             icloud_sign_in,
             icloud_sign_out,
             icloud_request,
-            holiday_feed
+            holiday_feed,
+            themes_install,
+            themes_remove
         ])
         .on_window_event(|window, event| {
             // Only the main window hides to the tray; the floating windows really close.
