@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { followBeat } from "@/lib/audioPulse";
 import { cn } from "@/lib/utils";
 
 /** What the app tells a scene about the moment (the messages are listed in the daylight-themes repo's README). */
@@ -6,6 +7,10 @@ export interface SceneState {
   day: number;
   warm: number;
   reduce: boolean;
+  /** The playing song's accent colour (the app's own accent while the Music option tints it), or null. */
+  songColor: string | null;
+  /** Whether to send the music's beat ("Pulse with the music" is on and a song plays). */
+  beat: boolean;
 }
 
 /** Clicks on these are the app's own; a click anywhere else lands on the scene (e.g. on the pond's water). */
@@ -14,7 +19,7 @@ const APP_SURFACES = ".pane, [data-glass], button, a, input, textarea, select, l
 /**
  * A theme's scene: its own page, drawn full-window behind the glass in a sandboxed frame (scripts only:
  * no access to the app, its storage or Tauri). It never takes the pointer; the app passes it the cursor,
- * clicks on bare background, the time of day's light and whether to animate.
+ * clicks on bare background, the time of day's light, whether to animate, and the playing song's colour and beat.
  */
 export function SceneLayer({ src, state }: { src: string; state: SceneState }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -32,10 +37,28 @@ export function SceneLayer({ src, state }: { src: string; state: SceneState }) {
   }, [state.reduce]);
 
   useEffect(() => {
+    post({ type: "music", color: state.songColor });
+  }, [state.songColor]);
+
+  // The beat, once a frame while it moves (a still scene doesn't get it).
+  useEffect(() => {
+    if (!state.beat || state.reduce) return;
+    // In steps of 0.005, so a quiet stretch (or the fall back to 0) stops sending once it settles.
+    let sent = -1;
+    return followBeat((level) => {
+      const step = Math.round(level * 200) / 200;
+      if (step === sent) return;
+      sent = step;
+      post({ type: "beat", level: step });
+    });
+  }, [state.beat, state.reduce]);
+
+  useEffect(() => {
     const sendAll = () => {
       const current = stateRef.current;
       post({ type: "light", day: current.day, warm: current.warm });
       post({ type: "motion", reduce: current.reduce });
+      post({ type: "music", color: current.songColor });
     };
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frameRef.current?.contentWindow) return;
@@ -85,6 +108,7 @@ export function SceneLayer({ src, state }: { src: string; state: SceneState }) {
         const current = stateRef.current;
         post({ type: "light", day: current.day, warm: current.warm });
         post({ type: "motion", reduce: current.reduce });
+        post({ type: "music", color: current.songColor });
       }}
       className="pointer-events-none absolute inset-0 size-full border-0"
     />

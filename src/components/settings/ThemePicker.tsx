@@ -432,7 +432,9 @@ function MarketplaceDialog({ open, onOpenChange }: { open: boolean; onOpenChange
     queryKey: ["theme-catalog"],
     queryFn: fetchCatalog,
     enabled: open,
-    staleTime: 60_000,
+    // Read afresh each time the panel opens (showing the last list meanwhile), so a theme or an update
+    // pushed a moment ago is there.
+    staleTime: 0,
     retry: 1,
     refetchOnWindowFocus: false,
   });

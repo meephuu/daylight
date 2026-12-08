@@ -144,7 +144,13 @@ export function SkyBackground() {
     <div aria-hidden="true" className="sky sky-root pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       {/* A Marketplace theme's own world (a video, or a live scene like the koi pond), in place of the sky's sun and stars. */}
       {video && <VideoLayer src={video} still={reduceMotion} />}
-      {scene && <SceneLayer src={scene} state={{ day: light.day, warm: light.warm, reduce: reduceMotion }} />}
+      {/* The scene also gets the playing song's accent and, with "Pulse with the music", its beat (the Jelly theme glows in them). */}
+      {scene && (
+        <SceneLayer
+          src={scene}
+          state={{ day: light.day, warm: light.warm, reduce: reduceMotion, songColor: cover ? accent : null, beat: !!cover && pulseOn }}
+        />
+      )}
       {/* The plain themes stay plain: no sun or time-of-day glow behind the glass. */}
       {!plain && !sceneSky && (
         <div

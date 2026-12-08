@@ -1,3 +1,16 @@
+# Daylight 2.9.2
+
+*8 December 2026 · changes since 2.9.1*
+
+Scene themes can now follow the song you're playing.
+
+## Themes
+
+- **Themes that follow your music.** While a song plays (with the Music page's option that lets the song's colour tint Daylight), a scene theme gets that colour too, and with "Pulse with the music" on, its beat. Themes without this simply ignore it.
+- **Jelly** (new in the Marketplace): moon jellyfish drifting through dark water, near ones large and sharp, far ones small and soft. They glow blue like an aquarium, take on the song's colour while one plays and swell a little on the beat.
+- **Glass Block** (was Rose Gold Glass; update it in the Marketplace): the glass blocks now sit in soft natural daylight instead of pink, and take on the song's colour while one plays.
+- The Marketplace now checks for new themes and updates every time you open it, so a theme published a moment ago is already there.
+
 # Daylight 2.9.1
 
 *5 December 2026 · changes since 2.9.0*
