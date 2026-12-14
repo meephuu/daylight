@@ -4,10 +4,14 @@ import {
   bringNoteToFront,
   createImageNote,
   createNote,
+  createNoteBoard,
   deleteNote,
+  deleteNoteBoard,
   getNoteImage,
+  listNoteBoards,
   listNotes,
   moveNote,
+  renameNoteBoard,
   replaceNoteImage,
   resizeNote,
   setNoteColor,
@@ -19,6 +23,8 @@ import {
 } from "@/lib/db/notes";
 
 export const NOTES_KEY = ["notes"] as const;
+/** Under the notes key, so the other windows' "notes changed" refresh reads the boards again too. */
+export const NOTE_BOARDS_KEY = ["notes", "boards"] as const;
 
 /** After a change: read the notes again here, and tell the other windows (a floating note, the board). */
 function refreshNotes(queryClient: QueryClient) {
@@ -28,6 +34,34 @@ function refreshNotes(queryClient: QueryClient) {
 
 export function useNotes() {
   return useQuery({ queryKey: NOTES_KEY, queryFn: listNotes });
+}
+
+export function useNoteBoards() {
+  return useQuery({ queryKey: NOTE_BOARDS_KEY, queryFn: listNoteBoards });
+}
+
+export function useCreateNoteBoard() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => createNoteBoard(name),
+    onSuccess: () => refreshNotes(queryClient),
+  });
+}
+
+export function useRenameNoteBoard() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name }: { id: number; name: string }) => renameNoteBoard(id, name),
+    onSuccess: () => refreshNotes(queryClient),
+  });
+}
+
+export function useDeleteNoteBoard() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deleteNoteBoard(id),
+    onSuccess: () => refreshNotes(queryClient),
+  });
 }
 
 function nextZ(notes: Note[]): number {

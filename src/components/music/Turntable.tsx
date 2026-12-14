@@ -382,8 +382,15 @@ export function Turntable({
         >
           <defs>
             <linearGradient id="arm-tube" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#fbfcff" />
-              <stop offset="1" stopColor="#9ea3b0" />
+              <stop offset="0" stopColor="#8d929c" />
+              <stop offset="0.3" stopColor="#ffffff" />
+              <stop offset="0.6" stopColor="#c3c7cf" />
+              <stop offset="1" stopColor="#6f7480" />
+            </linearGradient>
+            <linearGradient id="arm-head" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#3a3c43" />
+              <stop offset="0.45" stopColor="#1b1c21" />
+              <stop offset="1" stopColor="#0d0e11" />
             </linearGradient>
             <radialGradient id="arm-base" cx="0.4" cy="0.35" r="0.7">
               <stop offset="0" stopColor="#3a3c46" />
@@ -418,18 +425,10 @@ export function Turntable({
               />
               <rect x={-4.5} y={-0.85} width={65} height={1.7} rx={0.85} fill="url(#arm-tube)" />
               <g transform="rotate(22 60 0)">
-                <rect
-                  x={59}
-                  y={-2.3}
-                  width={10}
-                  height={4.6}
-                  rx={0.9}
-                  fill="#17181e"
-                  stroke="rgb(255 255 255 / 0.14)"
-                  strokeWidth={0.3}
-                />
-                {/* Finger lift. */}
-                <line x1={63} y1={-2.3} x2={65} y2={-5} stroke="#c8ccd6" strokeWidth={0.7} strokeLinecap="round" />
+                {/* The headshell, as on a real deck: one black piece, a sleeve over the end of the tube (drawn along
+                  the tube, so turned back) and the shell bent off it, with the stylus under its front at (69, 0). */}
+                <rect transform="rotate(-22 60 0)" x={53.5} y={-1.5} width={8} height={3} rx={1.05} fill="url(#arm-head)" />
+                <rect x={59.2} y={-1.9} width={11.3} height={3.8} rx={0.95} fill="url(#arm-head)" />
               </g>
               <circle cx={0} cy={0} r={2.6} fill="#d9dce4" stroke="rgb(0 0 0 / 0.35)" strokeWidth={0.3} />
               {/* What you grab: the whole arm, a little wider than it looks. */}

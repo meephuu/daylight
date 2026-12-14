@@ -141,6 +141,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/019_screen_time.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 20,
+            description: "note boards",
+            sql: include_str!("../migrations/020_note_boards.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -760,6 +766,7 @@ pub fn run() {
     backup_database_once(&context.config().identifier, "before-focus-rebuild");
     backup_database_once(&context.config().identifier, "before-app-shortcuts");
     backup_database_once(&context.config().identifier, "before-icloud-sync");
+    backup_database_once(&context.config().identifier, "before-note-boards");
 
     tauri::Builder::default()
         // Must be registered first. A second launch just surfaces the running window instead of

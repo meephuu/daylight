@@ -10,16 +10,18 @@ import {
 } from "@dnd-kit/core";
 import { ImagePlus, Plus, Search } from "lucide-react";
 import { ColorSwatches } from "@/components/ColorSwatches";
+import { BoardMenu } from "@/components/notes/BoardMenu";
 import { PostIt } from "@/components/notes/PostIt";
 import { Toolbar } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useCreateImageNote, useCreateNote, useMoveNote, useNotes } from "@/hooks/useNotes";
+import { useCreateImageNote, useCreateNote, useMoveNote, useNoteBoards, useNotes } from "@/hooks/useNotes";
 import { noteSizeForImage, pictureFromClipboard, prepareImage } from "@/lib/noteImages";
 import { DEFAULT_NOTE_COLOR, DEFAULT_NOTE_WIDTH, NOTE_COLORS, noteMatches } from "@/lib/notes";
 import { showToast } from "@/lib/toast";
 
 const COLOR_STORAGE_KEY = "newNoteColor";
+const BOARD_STORAGE_KEY = "noteBoard";
 const MIN_BOARD_WIDTH = 1600;
 const MIN_BOARD_HEIGHT = 1000;
 /** Free space kept to the right of / below the furthest note so the board can always grow. */
@@ -52,8 +54,23 @@ function readStoredColor(): string {
   }
 }
 
+function readStoredBoard(): number | null {
+  try {
+    const value = Number(localStorage.getItem(BOARD_STORAGE_KEY));
+    return Number.isInteger(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function NotesPage() {
   const notesQuery = useNotes();
+  const boardsQuery = useNoteBoards();
+  const boards = useMemo(() => boardsQuery.data ?? [], [boardsQuery.data]);
+  const [chosenBoardId, setChosenBoardId] = useState(readStoredBoard);
+  // The chosen board, or the first one if it is gone (deleted, or never chosen).
+  const board = boards.find((candidate) => candidate.id === chosenBoardId) ?? boards[0] ?? null;
+  const boardId = board?.id ?? null;
   const createNote = useCreateNote();
   const createImageNote = useCreateImageNote();
   const moveNote = useMoveNote();
@@ -89,7 +106,23 @@ export default function NotesPage() {
   /** Shift or Ctrl held: a drag on the board draws a selection box instead of moving around. */
   const [selectKeyHeld, setSelectKeyHeld] = useState(false);
 
-  const notes = useMemo(() => notesQuery.data ?? [], [notesQuery.data]);
+  const allNotes = useMemo(() => notesQuery.data ?? [], [notesQuery.data]);
+  const notes = useMemo(() => allNotes.filter((note) => note.boardId === boardId), [allNotes, boardId]);
+
+  function chooseBoard(id: number) {
+    setChosenBoardId(id);
+    try {
+      localStorage.setItem(BOARD_STORAGE_KEY, String(id));
+    } catch {
+      // Remembering the board is only a convenience.
+    }
+  }
+
+  // Another board: start it at its top-left corner with nothing selected.
+  useEffect(() => {
+    setSelected(new Set());
+    scrollRef.current?.scrollTo({ left: 0, top: 0 });
+  }, [boardId]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
   // Notes that were on the board when the page opened. Anything added after that lands with a small drop.
@@ -121,9 +154,11 @@ export default function NotesPage() {
 
   /** New notes from the button land in the visible top-left corner, slightly staggered. */
   function addNote() {
+    if (boardId === null) return;
     const scroll = scrollRef.current;
     const offset = (notes.length % 6) * 28;
     createNote.mutate({
+      boardId,
       x: Math.round((scroll?.scrollLeft ?? 0) + 32 + offset),
       y: Math.round((scroll?.scrollTop ?? 0) + 32 + offset),
       color: newColor,
@@ -132,11 +167,13 @@ export default function NotesPage() {
 
   /** A picture from a file or the clipboard becomes its own note, in the visible top-left corner like a new text note. */
   async function addPicture(blob: Blob) {
+    if (boardId === null) return;
     const scroll = scrollRef.current;
     const offset = (notes.length % 6) * 28;
     try {
       const picture = await prepareImage(blob);
       createImageNote.mutate({
+        boardId,
         x: Math.round((scroll?.scrollLeft ?? 0) + 32 + offset),
         y: Math.round((scroll?.scrollTop ?? 0) + 32 + offset),
         data: picture.data,
@@ -206,9 +243,10 @@ export default function NotesPage() {
     // board space counts, double-clicking a note's text must not create another note.
     const hit = document.elementFromPoint(event.clientX, event.clientY);
     const board = boardRef.current;
-    if (!board || !(hit instanceof HTMLElement) || !hit.dataset.boardSurface) return;
+    if (!board || boardId === null || !(hit instanceof HTMLElement) || !hit.dataset.boardSurface) return;
     const rect = board.getBoundingClientRect();
     createNote.mutate({
+      boardId,
       x: Math.max(0, Math.round(event.clientX - rect.left - DEFAULT_NOTE_WIDTH / 2)),
       y: Math.max(0, Math.round(event.clientY - rect.top - 16)),
       color: newColor,
@@ -339,15 +377,15 @@ export default function NotesPage() {
         <div className="mr-auto">
           <h1 className="font-display text-[44px] leading-none font-semibold tracking-[-0.035em]">Notes</h1>
           <p className="mt-2.5 text-[15px] text-foreground/80">
-            {notes.length} {notes.length === 1 ? "note" : "notes"} on the board
+            {notes.length} {notes.length === 1 ? "note" : "notes"} on {board ? board.name : "the board"}
           </p>
         </div>
         <Toolbar className="pr-2">
-          <Button onClick={addNote} disabled={createNote.isPending}>
+          <Button onClick={addNote} disabled={createNote.isPending || boardId === null}>
             <Plus className="size-4" />
             New note
           </Button>
-          <Button variant="ghost" onClick={() => fileInputRef.current?.click()} disabled={createImageNote.isPending}>
+          <Button variant="ghost" onClick={() => fileInputRef.current?.click()} disabled={createImageNote.isPending || boardId === null}>
             <ImagePlus className="size-4" />
             Add picture
           </Button>
@@ -365,6 +403,7 @@ export default function NotesPage() {
             className="h-11 rounded-full border-transparent bg-transparent pl-10 shadow-none dark:bg-transparent"
           />
         </div>
+        <BoardMenu boards={boards} currentId={boardId} notes={allNotes} onSelect={chooseBoard} />
       </div>
 
       {notesQuery.isError && (
@@ -380,7 +419,7 @@ export default function NotesPage() {
         onPointerMove={handleBoardPointerMove}
         onPointerUp={handleBoardPointerEnd}
         onPointerCancel={handleBoardPointerEnd}
-        className={`no-scrollbar isolate min-h-0 flex-1 overflow-auto rounded-[26px] bg-foreground/[0.04] shadow-[inset_0_0_0_1px_var(--glass-rim)] dark:bg-black/[0.12] ${
+        className={`no-scrollbar isolate min-h-0 flex-1 overflow-auto pane ${
           panning ? "cursor-grabbing" : selectKeyHeld ? "cursor-crosshair" : "cursor-grab"
         }`}
       >
@@ -399,6 +438,9 @@ export default function NotesPage() {
             style={{
               width: boardSize.width,
               height: boardSize.height,
+              // A window wider or taller than the notes need: the board (and its dots) still fills it.
+              minWidth: "100%",
+              minHeight: "100%",
               backgroundImage: "radial-gradient(circle, color-mix(in srgb, var(--foreground) 16%, transparent) 1px, transparent 1.2px)",
               backgroundSize: "24px 24px",
             }}
@@ -425,11 +467,6 @@ export default function NotesPage() {
                   height: Math.abs(marquee.to.y - marquee.from.y),
                 }}
               />
-            )}
-            {notes.length === 0 && !notesQuery.isPending && (
-              <p className="pointer-events-none absolute top-10 left-10 text-sm text-muted-foreground">
-                Your board is empty.
-              </p>
             )}
           </div>
         </DndContext>

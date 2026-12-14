@@ -1,3 +1,18 @@
+# Daylight 2.9.3
+
+*14 December 2026 · changes since 2.9.2*
+
+Notes can now live on more than one board.
+
+## Notes
+
+- **Boards.** The round button with three lines, next to the notes search, opens your boards. Each board is a tile with a small live preview: every note in its colour and place, with lines standing in for its text, and pictures shown as they are. Click a tile to switch boards.
+- **Your notes are safe.** Every note you already had is on the first board, **Main**. Nothing about them changes.
+- **New board.** The last tile, **New board**: name it, press Enter, and it opens.
+- **Rename or delete.** Hover a tile for the pencil and the bin, or double-click a name to rename it. Deleting asks first and says how many notes go with the board. The last board can't be deleted.
+- Daylight remembers which board you were on.
+- **Glass board.** The board is now a pane of glass like the rest of Daylight, and its dots fill the whole board however wide the window is.
+
 # Daylight 2.9.2
 
 *8 December 2026 · changes since 2.9.1*
