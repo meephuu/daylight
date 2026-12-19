@@ -482,13 +482,6 @@
   transform-origin: center top;
   transform: scaleY(calc(1 + var(--pulse, 0) * 0.16));
 }
-/* With the pulse on (Sky theme): the same colour poured in from the right edge, mirrored. */
-.album-wash.album-wash-right {
-  mask-image: linear-gradient(to left, rgb(0 0 0 / 1.000) 6.0%, rgb(0 0 0 / 0.826) 13.3%, rgb(0 0 0 / 0.670) 20.7%, rgb(0 0 0 / 0.531) 28.0%, rgb(0 0 0 / 0.410) 35.3%, rgb(0 0 0 / 0.306) 42.7%, rgb(0 0 0 / 0.218) 50.0%, rgb(0 0 0 / 0.146) 57.3%, rgb(0 0 0 / 0.089) 64.7%, rgb(0 0 0 / 0.047) 72.0%, rgb(0 0 0 / 0.019) 79.3%, rgb(0 0 0 / 0.004) 86.7%, rgb(0 0 0 / 0.000) 94.0%);
-}
-.album-wash.album-pulse.album-wash-right {
-  transform-origin: right center;
-}
 [data-motion="reduce"] .album-wash {
   transition: none;
 }

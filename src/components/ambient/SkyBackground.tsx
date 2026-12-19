@@ -107,7 +107,8 @@ export function SkyBackground() {
   // The plain themes pour it from the top of the window instead, on every page.
   const fromTop = plain;
   const wash = cover ? accentFromCover(cover, dark, { lightness: dark ? 32 : 60, minSaturation: 72 }) : null;
-  const washShown = !!wash && (fromTop || onMusic);
+  // A theme whose scene colours itself with the song (Jelly, Glass Block) gets no wash on top of it.
+  const washShown = !!wash && (fromTop || onMusic) && !manifest?.songTint;
   // "Pulse with the music": a brighter copy of the wash that swells with each beat (see lib/audioPulse.ts).
   const pulseOn = useNowPlayingStore((state) => state.pulse);
   const pulseRef = useRef<HTMLDivElement>(null);
@@ -184,31 +185,20 @@ export function SkyBackground() {
         }
       />
       {/*
-        "Pulse with the music". The beat value (--pulse) is written on this wrapper and inherited by every
-        layer in it. Sky also pours the colour in from the right, so it beats on both sides.
+        "Pulse with the music": a brighter copy of the wash that beats on its side of the window. The beat
+        value (--pulse) is written on it by lib/audioPulse.ts.
       */}
       <div
         ref={pulseRef}
-        className="contents"
-        style={{ "--wash-width": `${60 + 30 * daylight}vw` } as React.CSSProperties}
-      >
-        <div
-          className={cn("album-wash album-pulse absolute", fromTop ? "album-wash-top inset-x-0 top-0" : "inset-y-0 left-0")}
-          style={{ visibility: washShown && pulseOn ? "visible" : "hidden", ...washColor }}
-        />
-        {!fromTop && (
-          <>
-            <div
-              className="album-wash album-wash-right absolute inset-y-0 right-0"
-              style={{ opacity: washShown && pulseOn ? 0.85 + 0.07 * daylight : 0, ...washColor }}
-            />
-            <div
-              className="album-wash album-wash-right album-pulse absolute inset-y-0 right-0"
-              style={{ visibility: washShown && pulseOn ? "visible" : "hidden", ...washColor }}
-            />
-          </>
-        )}
-      </div>
+        className={cn("album-wash album-pulse absolute", fromTop ? "album-wash-top inset-x-0 top-0" : "inset-y-0 left-0")}
+        style={
+          {
+            visibility: washShown && pulseOn ? "visible" : "hidden",
+            "--wash-width": `${60 + 30 * daylight}vw`,
+            ...washColor,
+          } as React.CSSProperties
+        }
+      />
     </div>
   );
 }

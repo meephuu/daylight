@@ -70,6 +70,8 @@ export interface ThemeManifest {
   files: string[];
   /** A page drawn behind the glass in a sandboxed frame. */
   scene?: string;
+  /** The scene takes on the playing song's colour itself, so the Music page's album wash is left out. */
+  songTint?: boolean;
   /** A video behind the glass: one file, or one for the day and one for the night. */
   video?: string | { day?: string; night?: string };
   colors: { day: ThemeColors; night?: Partial<ThemeColors>; golden?: { accent?: string } };
@@ -165,6 +167,7 @@ export function parseManifest(input: unknown): ThemeManifest | null {
   }
   if (isFile(raw.preview, files)) manifest.preview = raw.preview;
   if (isFile(raw.scene, files) && /\.html?$/i.test(raw.scene)) manifest.scene = raw.scene;
+  if (manifest.scene && raw.songTint === true) manifest.songTint = true;
   if (isFile(raw.video, files)) manifest.video = raw.video;
   else if (isRecord(raw.video)) {
     const video: { day?: string; night?: string } = {};
