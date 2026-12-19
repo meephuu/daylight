@@ -1,3 +1,31 @@
+# Daylight 2.10.2
+
+*19 December 2026 · changes since 2.10.1*
+
+Themes can now be light: white glass and dark text.
+
+## Themes
+
+- **Emperor** (new in the Marketplace): white marble with veins of gold. The gold is drawn like inlaid metal: a slow, low light circles the window, small glints slide along the veins, and now and then a broad sweep of light passes. With "Pulse with the music" on, the gold glints on the beat. It looks the same at every hour.
+- **Light themes.** A theme can now ask for white glass and dark text. Everything follows: panes, menus, dialogs, the clock and greeting set straight on the background, and Idle mode.
+- **Themes that keep one look.** A theme can now stay the same all day instead of following the sun.
+- The card that leads a page (Next up on Home) can take its own colour from a theme, separate from the accent.
+- On a Marketplace theme, the sun on the sun dials now glows in the theme's accent instead of grey.
+- The theme cards in Settings show a light theme's accent as it really is.
+
+# Daylight 2.10.1
+
+*19 December 2026 · changes since 2.10.0*
+
+## Music
+
+- **Pulse with the music** now beats only on the left of the window, where the album colour is, instead of on both sides.
+- On themes that colour themselves with the song (Jelly, Glass Block), the Music page no longer lays the album colour over them as well.
+
+## Themes
+
+- **Reeded Glass** has left the Marketplace.
+
 # Daylight 2.9.3
 
 *14 December 2026 · changes since 2.9.2*

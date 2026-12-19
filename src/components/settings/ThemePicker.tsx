@@ -89,14 +89,16 @@ interface Glass {
   rim: string;
   ink: string;
   faint: string;
-  /** White glass (day glass): the accent is deepened on it and the lit row is white. */
+  /** White glass: the lit row is white. */
   light?: boolean;
+  /** Day glass deepens the accent on its white glass (a light theme's accent is shown as it is). */
+  deepen?: boolean;
 }
 
 /** The built-in glass (the values of .dark, .dark.plain and day glass in index.css). */
 const GLASS = {
   smoke: { fill: "rgb(12 16 44 / 0.4)", edge: "rgb(255 255 255 / 0.26)", rim: "rgb(255 255 255 / 0.09)", ink: "rgb(241 244 255 / 0.8)", faint: "rgb(241 244 255 / 0.3)" },
-  white: { fill: "rgb(255 255 255 / 0.72)", edge: "rgb(255 255 255 / 0.9)", rim: "rgb(0 0 0 / 0.07)", ink: "rgb(0 0 0 / 0.72)", faint: "rgb(0 0 0 / 0.22)", light: true },
+  white: { fill: "rgb(255 255 255 / 0.72)", edge: "rgb(255 255 255 / 0.9)", rim: "rgb(0 0 0 / 0.07)", ink: "rgb(0 0 0 / 0.72)", faint: "rgb(0 0 0 / 0.22)", light: true, deepen: true },
   plain: { fill: "rgb(24 24 24 / 0.6)", edge: "rgb(255 255 255 / 0.16)", rim: "rgb(255 255 255 / 0.08)", ink: "rgb(249 249 249 / 0.8)", faint: "rgb(167 167 167 / 0.38)" },
 } satisfies Record<string, Glass>;
 
@@ -110,6 +112,7 @@ function packageGlass(manifest: ThemeManifest): Glass {
     rim: glass["glass-rim"] ?? GLASS.smoke.rim,
     ink: ink ? `color-mix(in srgb, ${ink} 80%, transparent)` : GLASS.smoke.ink,
     faint: ink ? `color-mix(in srgb, ${ink} 30%, transparent)` : GLASS.smoke.faint,
+    light: manifest.ink === "dark",
   };
 }
 
@@ -154,7 +157,7 @@ function lookAt(theme: Theme, minutes: number, sun: SunTimes, nightStars: boolea
  * and warmed for the golden hour as its colours are, or without one its colours as a gradient.
  */
 function packageLook(manifest: ThemeManifest, base: string, minutes: number, sun: SunTimes): Look {
-  const light = sceneLight(minutes, sun);
+  const light = sceneLight(minutes, sun, manifest);
   const colors = themeColors(manifest, light);
   const shade = `rgb(4 18 26 / ${(0.62 * (1 - light.day)).toFixed(3)})`;
   const warmth = `rgb(255 140 50 / ${(0.1 * light.warm).toFixed(3)})`;
@@ -184,7 +187,7 @@ const STARS: [number, number, number][] = [
 function ThemePreview({ look }: { look: Look }) {
   const { glass } = look;
   // On white glass the accent is deepened, as index.css does with --sky-accent-deep.
-  const accent = glass.light ? `oklch(from ${look.accent} calc(l * 0.7) calc(c * 1.3) h)` : look.accent;
+  const accent = glass.deepen ? `oklch(from ${look.accent} calc(l * 0.7) calc(c * 1.3) h)` : look.accent;
   const slab: CSSProperties = {
     background: glass.fill,
     boxShadow: `inset 0 1px 0 ${glass.edge}, inset 0 0 0 1px ${glass.rim}`,

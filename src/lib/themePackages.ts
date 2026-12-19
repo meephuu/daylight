@@ -15,10 +15,13 @@ const RAW = "https://raw.githubusercontent.com/meephuu/daylight-themes/";
 export const THEME_REPO = `${RAW}main/`;
 const LATEST = "https://api.github.com/repos/meephuu/daylight-themes/commits/main";
 
-/** In a dev build, a local server set in localStorage ("theme-source", e.g. http://localhost:8765/), to try a theme before pushing it. */
+/**
+ * In a dev build, a local server set in localStorage ("theme-source", e.g. http://localhost:8765/), or else in
+ * the VITE_THEME_SOURCE environment variable at start, to try a theme before pushing it.
+ */
 function localSource(): string | null {
   if (!import.meta.env.DEV) return null;
-  const local = localStorage.getItem("theme-source");
+  const local = localStorage.getItem("theme-source") ?? (import.meta.env.VITE_THEME_SOURCE as string | undefined) ?? null;
   return local && /^http:\/\/(localhost|127\.0\.0\.1):\d+\/$/.test(local) ? local : null;
 }
 
@@ -77,9 +80,16 @@ export interface ThemeManifest {
   colors: { day: ThemeColors; night?: Partial<ThemeColors>; golden?: { accent?: string } };
   /** The theme's glass and ink: CSS custom properties (without the dashes) from GLASS_KEYS. */
   glass?: Record<string, string>;
+  /**
+   * "dark": a light theme (white glass, dark ink, e.g. Emperor's white marble). The window drops the `dark`
+   * class, so every component uses its light styles and the :root light tokens, under the theme's glass.
+   */
+  ink?: "dark";
+  /** The theme looks the same at every hour: its scene, colours and card always get the midday light. */
+  allDay?: boolean;
 }
 
-/** The custom properties a theme may set: colours of glass and ink only. */
+/** The custom properties a theme may set: colours of glass and ink (and of the slab wash) only. */
 const GLASS_KEYS = new Set([
   "background",
   "foreground",
@@ -109,6 +119,8 @@ const GLASS_KEYS = new Set([
   "sidebar-accent",
   "sidebar-accent-foreground",
   "sidebar-border",
+  // The colour washed over the slab that leads a page (Next up, sky-tint), when it should differ from the accent.
+  "sky-wash",
 ]);
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -168,6 +180,8 @@ export function parseManifest(input: unknown): ThemeManifest | null {
   if (isFile(raw.preview, files)) manifest.preview = raw.preview;
   if (isFile(raw.scene, files) && /\.html?$/i.test(raw.scene)) manifest.scene = raw.scene;
   if (manifest.scene && raw.songTint === true) manifest.songTint = true;
+  if (raw.ink === "dark") manifest.ink = "dark";
+  if (raw.allDay === true) manifest.allDay = true;
   if (isFile(raw.video, files)) manifest.video = raw.video;
   else if (isRecord(raw.video)) {
     const video: { day?: string; night?: string } = {};
@@ -200,8 +214,12 @@ const smooth = (t: number) => {
 };
 const bell = (x: number, centre: number, width: number) => Math.exp(-(((x - centre) / width) ** 2));
 
-/** The light at a time of day (minutes after midnight), from the real sun over Bangkok. */
-export function sceneLight(minutes: number, sun: SunTimes): SceneLight {
+/**
+ * The light at a time of day (minutes after midnight), from the real sun over Bangkok; always midday
+ * (full day, no golden-hour warmth) for a theme that sets allDay.
+ */
+export function sceneLight(minutes: number, sun: SunTimes, manifest?: ThemeManifest | null): SceneLight {
+  if (manifest?.allDay) return { day: 1, warm: 0 };
   const day = smooth((minutes - (sun.sunrise - 35)) / 70) * (1 - smooth((minutes - (sun.sunset - 20)) / 70));
   const warm = Math.max(bell(minutes, sun.sunset - 25, 55), 0.6 * bell(minutes, sun.sunrise + 15, 40));
   return { day, warm: Math.min(1, warm) };
@@ -247,7 +265,10 @@ function readPackages(): Record<string, ThemeManifest> {
   }
 }
 
-/** Each downloaded theme's glass, as one stylesheet: `.dark[data-theme="<id>"] { --glass-fill: ... }`. */
+/**
+ * Each downloaded theme's glass, as one stylesheet: `.dark[data-theme="<id>"] { --glass-fill: ... }`, or
+ * `:root[data-theme="<id>"]` for a light theme (ink "dark"), which has no `dark` class.
+ */
 function writeGlass(packages: Record<string, ThemeManifest>): void {
   let style = document.getElementById("theme-package-glass");
   if (!style) {
@@ -260,7 +281,8 @@ function writeGlass(packages: Record<string, ThemeManifest>): void {
       const rules = Object.entries(manifest.glass ?? {})
         .map(([key, value]) => `--${key}: ${value};`)
         .join(" ");
-      return rules ? `.dark[data-theme="${manifest.id}"] { ${rules} }` : "";
+      const root = manifest.ink === "dark" ? ":root" : ".dark";
+      return rules ? `${root}[data-theme="${manifest.id}"] { ${rules} }` : "";
     })
     .join("\n");
 }

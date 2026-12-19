@@ -11,6 +11,8 @@ import { todayString } from "@/lib/dates";
 import { formatClock as formatTimer, PHASE_LABELS, remainingAt, useFocusTimer } from "@/lib/focus";
 import { useIdleMode } from "@/lib/idle";
 import { useNowPlayingStore } from "@/lib/nowPlaying";
+import { useTheme } from "@/lib/theme";
+import { useThemePackages } from "@/lib/themePackages";
 import { formatClock, skyReadout, sunTimes } from "@/lib/sky";
 import { cn } from "@/lib/utils";
 
@@ -149,6 +151,8 @@ export function IdleMode() {
   const [shown, setShown] = useState(false);
   const [controls, setControls] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const theme = useTheme((state) => state.theme);
+  const lightTheme = useThemePackages((state) => state.packages[theme]?.ink === "dark");
   const enteredFullscreen = useRef(false);
   const hideTimer = useRef<number | undefined>(undefined);
 
@@ -218,7 +222,8 @@ export function IdleMode() {
 
   return createPortal(
     <div
-      className={cn("dark fixed inset-0 z-[45] text-foreground select-none", !controls && "cursor-none")}
+      // Light ink on the dark themes; a light theme (ink "dark", e.g. Emperor) keeps its dark ink.
+      className={cn(!lightTheme && "dark", "fixed inset-0 z-[45] text-foreground select-none", !controls && "cursor-none")}
       role="dialog"
       aria-modal="true"
       aria-label="Idle mode"

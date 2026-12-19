@@ -82,11 +82,15 @@ export function SkyBackground() {
   // colour moving the same way (owner's request), and the orange again from First light.
   const night = hourSky.phase === "Evening" || hourSky.phase === "Night";
   // A Marketplace theme's light follows the same sun; its colours stand in for the sky's stops and accent.
-  const light = sceneLight(minutes, sun);
+  const light = sceneLight(minutes, sun, manifest);
   const sky = plain
     ? plainSky(dark, night ? hourSky.accent : PLAIN_ACCENT)
     : manifest
-      ? { ...themeColors(manifest, light), glow: "#000000", glowX: 50, glowY: 50, glowOpacity: 0, stars: 0 }
+      ? (() => {
+          // The sun's glow (the halo on the sun dials) is the theme's accent.
+          const colors = themeColors(manifest, light);
+          return { ...colors, glow: colors.accent, glowX: 50, glowY: 50, glowOpacity: 0, stars: 0 };
+        })()
       : hourSky;
   const scene = manifest?.scene ? packageFile(manifest, manifest.scene) : null;
   const videoFile = manifest ? themeVideo(manifest, light) : null;

@@ -15,7 +15,9 @@ import { initThemePackages, useThemePackages, type ThemeManifest } from "@/lib/t
  *   koi pond).
  * The sky themes set `dark` only, plus `data-sky-palette` for the gradient's stops. Every dark style
  * (Tailwind's `dark:`) applies to all of them; `.dark.plain` only swaps the colours.
- * There is no light theme any more (tried and dropped by the owner), so no "follow Windows" either.
+ * There is no built-in light theme any more (tried and dropped by the owner), so no "follow Windows" either.
+ * A Marketplace theme can be light (ink "dark" in its theme.json, e.g. Emperor): it leaves `dark` off, so
+ * the :root light tokens and every component's light styles apply, under the theme's own glass.
  * `<html data-theme>` names the theme for the CSS (a Marketplace theme's glass is keyed on it).
  */
 export type Theme = string;
@@ -75,7 +77,7 @@ export function skyPalette(theme: Theme): SkyPalette {
 
 export function applyTheme(theme: Theme): void {
   const root = document.documentElement;
-  root.classList.add("dark");
+  root.classList.toggle("dark", themePackage(theme)?.ink !== "dark");
   root.classList.toggle("plain", theme === "dark");
   root.dataset.theme = theme;
   root.dataset.skyPalette = skyPalette(theme);
