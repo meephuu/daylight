@@ -1,3 +1,11 @@
+# Daylight 2.10.3
+
+*19 December 2026 · changes since 2.10.2*
+
+## Themes
+
+- **New theme icons.** Themes can now use a crown, a gem, a box or a shell as their icon. Emperor now has a crown, Doom a gem, Glass Block a box and Jelly a shell (update them in the Marketplace).
+
 # Daylight 2.10.2
 
 *19 December 2026 · changes since 2.10.1*

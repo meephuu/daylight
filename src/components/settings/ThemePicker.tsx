@@ -4,13 +4,16 @@ import logo from "@/assets/logo.png";
 import nightLogo from "@/assets/logo-night.png";
 import {
   AlertCircle,
+  Box,
   Check,
   Cloud,
   CloudSun,
+  Crown,
   Droplets,
   Fish,
   Flame,
   Flower2,
+  Gem,
   Leaf,
   LoaderCircle,
   Moon,
@@ -18,6 +21,7 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  Shell,
   Snowflake,
   Sparkles,
   Star,
@@ -76,6 +80,10 @@ const PACKAGE_ICONS: Record<string, LucideIcon> = {
   sun: Sun,
   cloud: Cloud,
   palette: Palette,
+  crown: Crown,
+  gem: Gem,
+  box: Box,
+  shell: Shell,
 };
 
 function packageInfo(manifest: ThemeManifest): ThemeInfo {
